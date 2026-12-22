@@ -1,154 +1,189 @@
-// app/favoris/page.tsx — Favorites page
+// app/favoris/page.tsx — Favorites page matching the Life design
 "use client"
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Heart, Star, MapPin, Trash2, ArrowLeft, ShoppingBag } from "lucide-react"
-import Logo from "@/components/Logo"
+import { Heart, ShoppingBag, Trash2 } from "lucide-react"
+import SiteHeader from "@/components/SiteHeader"
+import Footer from "@/components/Footer"
+import { MerchantDealCard, OfferDealCard, type MerchantCardData, type OfferCardData } from "@/components/LifeCards"
 
-type Offer = {
-    _id: string; title: string; slug: string; shortDescription: string; coverImage: string;
-    originalPrice: number; dealPrice: number; discountPercent: number; rating?: number;
-    reviewCount?: number; city: string; merchantId: string
-}
-type Merchant = { _id: string; name: string }
+type Category = { _id: string; name: string; slug: string }
 
 export default function FavorisPage() {
-    const [offers, setOffers] = useState<Offer[]>([])
-    const [merchants, setMerchants] = useState<Merchant[]>([])
-    const [favSlugs, setFavSlugs] = useState<string[]>([])
-    const [loading, setLoading] = useState(true)
+  const [offers, setOffers] = useState<OfferCardData[]>([])
+  const [merchants, setMerchants] = useState<MerchantCardData[]>([])
+  const [allMerchants, setAllMerchants] = useState<MerchantCardData[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [favSlugs, setFavSlugs] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
 
-    useEffect(() => {
-        const slugs: string[] = JSON.parse(localStorage.getItem('life_favorites') || '[]')
-        setFavSlugs(slugs)
-        if (slugs.length === 0) { setLoading(false); return }
-        Promise.all([
-            fetch('/api/offers').then(r => r.json()),
-            fetch('/api/merchants').then(r => r.json()),
-        ]).then(([allOffers, merch]) => {
-            setOffers((Array.isArray(allOffers) ? allOffers : []).filter((o: Offer) => slugs.includes(o.slug)))
-            setMerchants(Array.isArray(merch) ? merch : [])
-            setLoading(false)
-        }).catch(() => setLoading(false))
-    }, [])
-
-    const removeFav = (slug: string) => {
-        const updated = favSlugs.filter(s => s !== slug)
-        localStorage.setItem('life_favorites', JSON.stringify(updated))
-        setFavSlugs(updated)
-        setOffers(prev => prev.filter(o => o.slug !== slug))
+  useEffect(() => {
+    const slugs: string[] = JSON.parse(localStorage.getItem("life_favorites") || "[]")
+    setFavSlugs(slugs)
+    if (slugs.length === 0) {
+      setLoading(false)
+      return
     }
-    const clearAll = () => {
-        localStorage.setItem('life_favorites', JSON.stringify([]))
-        setFavSlugs([]); setOffers([])
-    }
-    const getMerchantName = (id: string) => merchants.find(m => m._id === id)?.name || ''
+    Promise.all([
+      fetch("/api/offers").then((r) => r.json()),
+      fetch("/api/merchants").then((r) => r.json()),
+      fetch("/api/categories").then((r) => r.json()),
+    ])
+      .then(([allOffers, merch, cats]) => {
+        const offerList = Array.isArray(allOffers) ? allOffers : []
+        const merchList = Array.isArray(merch) ? merch : []
+        const savedOffers = offerList.filter((o: OfferCardData) => slugs.includes(o.slug) || slugs.includes(o._id))
+        const savedMerchants = merchList.filter((m: MerchantCardData) => slugs.includes(m.slug) || slugs.includes(m._id))
+        const normalized = [...new Set(slugs.map((value) => [...savedOffers, ...savedMerchants].find((item) => item._id === value)?.slug || value))]
+        localStorage.setItem("life_favorites", JSON.stringify(normalized))
+        setFavSlugs(normalized)
+        setOffers(savedOffers)
+        setAllMerchants(merchList)
+        setMerchants(savedMerchants)
+        setCategories(Array.isArray(cats) ? cats : [])
+        setLoading(false)
+      })
+      .catch(() => setLoading(false))
+  }, [])
 
-    return (
-        <div className="min-h-screen pb-24 md:pb-8" style={{ background: 'var(--surface-0)' }}>
-            {/* Header */}
-            <header className="sticky top-0 z-50 border-b"
-                style={{ background: 'var(--header-bg)', backdropFilter: 'blur(16px)', borderColor: 'var(--border)' }}>
-                <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <Link href="/" className="p-1 transition-colors md:hidden" style={{ color: 'var(--text-secondary)' }}>
-                            <ArrowLeft className="w-5 h-5" />
-                        </Link>
-                        <Logo size="lg" />
-                        <h1 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>Mes favoris</h1>
-                    </div>
-                    {offers.length > 0 && (
-                        <button onClick={clearAll} className="text-xs text-red-500 hover:text-red-400 font-medium transition-colors">
-                            Tout effacer
-                        </button>
-                    )}
-                </div>
-            </header>
+  const toggleFav = (slug: string) => {
+    const updated = favSlugs.filter((s) => s !== slug)
+    localStorage.setItem("life_favorites", JSON.stringify(updated))
+    setFavSlugs(updated)
+    setOffers((prev) => prev.filter((o) => o.slug !== slug))
+    setMerchants((prev) => prev.filter((m) => m.slug !== slug))
+  }
 
-            <div className="max-w-3xl mx-auto px-4 py-6">
-                <p className="text-sm mb-5" style={{ color: 'var(--text-secondary)' }}>
-                    {loading ? 'Chargement...' : `${offers.length} offre${offers.length !== 1 ? 's' : ''} sauvegardée${offers.length !== 1 ? 's' : ''}`}
-                </p>
+  const clearAll = () => {
+    localStorage.setItem("life_favorites", JSON.stringify([]))
+    setFavSlugs([])
+    setOffers([])
+    setMerchants([])
+  }
 
-                {/* Loading skeleton */}
-                {loading && (
-                    <div className="space-y-3">
-                        {Array.from({ length: 3 }).map((_, i) => (
-                            <div key={i} className="flex gap-3 rounded-2xl p-3 animate-pulse"
-                                style={{ background: 'var(--surface-1)' }}>
-                                <div className="w-24 h-24 rounded-xl" style={{ background: 'var(--surface-2)' }} />
-                                <div className="flex-1 space-y-2 py-1">
-                                    <div className="h-3 rounded w-20" style={{ background: 'var(--surface-2)' }} />
-                                    <div className="h-4 rounded w-40" style={{ background: 'var(--surface-2)' }} />
-                                    <div className="h-3 rounded w-24" style={{ background: 'var(--surface-2)' }} />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
+  const totalSaved = offers.length + merchants.length
+  const getCatName = (id: string) => categories.find((c) => c._id === id)?.name || "Bon plan"
+  const getMerchName = (id: string) => allMerchants.find((m) => m._id === id)?.name || ""
 
-                {/* Empty state */}
-                {!loading && offers.length === 0 && (
-                    <div className="text-center py-20">
-                        <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center"
-                            style={{ background: 'var(--surface-2)', border: '1px solid var(--card-border)' }}>
-                            <Heart className="w-8 h-8" style={{ color: 'var(--text-tertiary)' }} />
-                        </div>
-                        <h2 className="text-lg font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>Aucun favori</h2>
-                        <p className="text-sm max-w-xs mx-auto mb-6" style={{ color: 'var(--text-secondary)' }}>
-                            Explorez les offres et appuyez sur le ❤️ pour sauvegarder vos coups de cœur ici.
-                        </p>
-                        <Link href="/"
-                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white"
-                            style={{ background: 'linear-gradient(135deg, #FF2D55, #CC2444)' }}>
-                            <ShoppingBag className="w-4 h-4" />
-                            Explorer les offres
-                        </Link>
-                    </div>
-                )}
+  return (
+    <div className="min-h-screen pb-24 md:pb-0 flex flex-col" style={{ background: "var(--surface-0)" }}>
+      <SiteHeader
+        title="Favoris"
+        showBack
+        rightSlot={
+          totalSaved > 0 ? (
+            <button
+              onClick={clearAll}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#E10A2B] bg-[#FFF0F2] hover:bg-[#FFE1E6] transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Tout effacer
+            </button>
+          ) : undefined
+        }
+      />
 
-                {/* Favorites list */}
-                {!loading && offers.length > 0 && (
-                    <div className="space-y-3">
-                        {offers.map(offer => (
-                            <div key={offer._id} className="flex gap-3 rounded-2xl border p-3 group transition-all"
-                                style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                                <Link href={`/offers/${offer.slug}`} className="w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 relative">
-                                    <img src={offer.coverImage} alt="" className="w-full h-full object-cover" />
-                                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[9px] font-bold text-white"
-                                        style={{ background: 'rgba(255, 45, 85, 0.85)' }}>-{offer.discountPercent}%</span>
-                                </Link>
-
-                                <Link href={`/offers/${offer.slug}`} className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                                    <div>
-                                        <p className="text-[10px] text-[#FF2D55] font-medium">{getMerchantName(offer.merchantId)}</p>
-                                        <h3 className="text-sm font-semibold line-clamp-2 mt-0.5" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex items-baseline gap-1.5">
-                                            <span className="text-base font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                            <span className="text-[10px] line-through" style={{ color: 'var(--text-tertiary)' }}>{offer.originalPrice} €</span>
-                                        </div>
-                                        <div className="flex items-center gap-1">
-                                            <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                            <span className="text-[11px] font-medium" style={{ color: 'var(--text-primary)' }}>{offer.rating ? offer.rating.toFixed(1) : '—'}</span>
-                                        </div>
-                                        <span className="flex items-center gap-0.5 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                            <MapPin className="w-3 h-3" />{offer.city}
-                                        </span>
-                                    </div>
-                                </Link>
-
-                                <button onClick={() => removeFav(offer.slug)}
-                                    className="self-start p-2 rounded-lg hover:bg-red-500/10 text-red-400/50 hover:text-red-400 transition-all opacity-0 group-hover:opacity-100 md:opacity-100">
-                                    <Trash2 className="w-4 h-4" />
-                                </button>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-4 py-6">
+        <div className="flex items-end justify-between mb-6">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#E10A2B] mb-1">
+              Votre sélection
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: "var(--text-primary)" }}>
+              Mes favoris
+            </h1>
+            <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+              {loading
+                ? "Chargement..."
+                : `${totalSaved} coup${totalSaved > 1 ? "s" : ""} de cœur sauvegardé${totalSaved > 1 ? "s" : ""}`}
+            </p>
+          </div>
+          {totalSaved > 0 && (
+            <button
+              onClick={clearAll}
+              className="sm:hidden inline-flex items-center gap-1 text-xs font-semibold text-[#E10A2B]"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Effacer
+            </button>
+          )}
         </div>
-    )
+
+        {loading && (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl overflow-hidden border animate-pulse"
+                style={{ background: "var(--card)", borderColor: "var(--card-border)" }}
+              >
+                <div className="aspect-[4/3]" style={{ background: "var(--surface-2)" }} />
+                <div className="p-3 space-y-2">
+                  <div className="h-3.5 w-3/4 rounded" style={{ background: "var(--surface-2)" }} />
+                  <div className="h-3 w-1/2 rounded" style={{ background: "var(--surface-2)" }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!loading && totalSaved === 0 && (
+          <div className="text-center py-20 px-4">
+            <div className="w-20 h-20 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-[#FFF0F2]">
+              <Heart className="w-9 h-9 text-[#E10A2B]" strokeWidth={1.8} />
+            </div>
+            <h2 className="text-xl font-extrabold mb-2" style={{ color: "var(--text-primary)" }}>
+              Aucun favori pour le moment
+            </h2>
+            <p className="text-sm max-w-xs mx-auto mb-6" style={{ color: "var(--text-secondary)" }}>
+              Appuyez sur le cœur d&apos;une adresse ou d&apos;un bon plan pour le retrouver facilement ici.
+            </p>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-bold text-white bg-[#E10A2B] hover:bg-[#C20824] shadow-sm transition-colors"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              Découvrir les adresses
+            </Link>
+          </div>
+        )}
+
+        {!loading && merchants.length > 0 && (
+          <section className="mb-8">
+            <h2 className="text-base sm:text-lg font-extrabold mb-3.5" style={{ color: "var(--text-primary)" }}>
+              Adresses sauvegardées
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {merchants.map((m) => (
+                <MerchantDealCard key={m._id} merchant={m} isFavorite onToggleFav={toggleFav} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!loading && offers.length > 0 && (
+          <section>
+            <h2 className="text-base sm:text-lg font-extrabold mb-3.5" style={{ color: "var(--text-primary)" }}>
+              Bons plans sauvegardés
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {offers.map((o) => (
+                <OfferDealCard
+                  key={o._id}
+                  offer={o}
+                  categoryName={getCatName(o.categoryId)}
+                  merchantName={getMerchName(o.merchantId)}
+                  isFavorite
+                  onToggleFav={toggleFav}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  )
 }

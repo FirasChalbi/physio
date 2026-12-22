@@ -1,15 +1,15 @@
-// components/BottomNav.tsx — Shared mobile bottom navigation
+// components/BottomNav.tsx — Shared mobile bottom navigation (Life design)
 "use client"
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-    Home as HomeIcon,
     Heart,
     Map,
     CalendarDays,
     User as UserIcon,
 } from "lucide-react"
+import { LifeHomeIcon } from "@/components/LifeIcons"
 
 export default function BottomNav() {
     const pathname = usePathname()
@@ -18,12 +18,18 @@ export default function BottomNav() {
     if (pathname?.startsWith("/admin")) return null
 
     const isActive = (href: string) => {
-        if (href === "/") return pathname === "/"
-        return pathname?.startsWith(href)
+        if (href === "/") return pathname === "/" || ["/offers", "/merchants", "/categories", "/search"].some((route) => pathname === route || pathname?.startsWith(`${route}/`))
+        if (href === "/account") return pathname === "/login" || pathname?.startsWith(href)
+        return pathname === href || pathname?.startsWith(`${href}/`)
     }
 
-    const activeClass = "text-[#FF2D55]"
-    const inactiveClass = "text-[#6a6a80]"
+    const items = [
+        { href: "/", label: "Accueil", icon: LifeHomeIcon },
+        { href: "/favoris", label: "Favoris", icon: Heart },
+        { href: "/map", label: "Carte", icon: Map },
+        { href: "/reservations", label: "Réservation", icon: CalendarDays },
+        { href: "/account", label: "Profil", icon: UserIcon },
+    ]
 
     return (
         <nav
@@ -32,58 +38,37 @@ export default function BottomNav() {
                 background: "var(--header-bg)",
                 backdropFilter: "blur(16px)",
                 borderColor: "var(--border)",
+                boxShadow: "0 -4px 20px rgba(17, 18, 22, 0.05)",
             }}
         >
-            <div className="flex items-center justify-around py-2.5">
-                {/* Home */}
-                <Link href="/" className="flex flex-col items-center gap-1 px-3 py-1">
-                    <HomeIcon className={`w-5 h-5 ${isActive("/") ? activeClass : inactiveClass}`} />
-                    <span className={`text-[10px] font-medium ${isActive("/") ? activeClass : inactiveClass}`}>
-                        Accueil
-                    </span>
-                </Link>
-
-                {/* Favoris */}
-                <Link href="/favoris" className="flex flex-col items-center gap-1 px-3 py-1">
-                    <Heart className={`w-5 h-5 ${isActive("/favoris") ? activeClass : inactiveClass}`} />
-                    <span className={`text-[10px] font-medium ${isActive("/favoris") ? activeClass : inactiveClass}`}>
-                        Favoris
-                    </span>
-                </Link>
-
-                {/* Centre — Map button */}
-                <Link href="/map" className="flex flex-col items-center -mt-4">
-                    <div
-                        className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg"
-                        style={{
-                            background: isActive("/map")
-                                ? "linear-gradient(135deg, #CC2444, #AA1D38)"
-                                : "linear-gradient(135deg, #FF2D55, #CC2444)",
-                            boxShadow: "0 4px 20px rgba(255, 45, 85, 0.3)",
-                        }}
-                    >
-                        <Map className="w-6 h-6 text-white" />
-                    </div>
-                    <span className={`text-[10px] font-medium mt-1 ${isActive("/map") ? activeClass : inactiveClass}`}>
-                        Carte
-                    </span>
-                </Link>
-
-                {/* Réservations */}
-                <Link href="/reservations" className="flex flex-col items-center gap-1 px-3 py-1">
-                    <CalendarDays className={`w-5 h-5 ${isActive("/reservations") ? activeClass : inactiveClass}`} />
-                    <span className={`text-[10px] font-medium ${isActive("/reservations") ? activeClass : inactiveClass}`}>
-                        Réservation
-                    </span>
-                </Link>
-
-                {/* Profil */}
-                <Link href="/account" className="flex flex-col items-center gap-1 px-3 py-1">
-                    <UserIcon className={`w-5 h-5 ${isActive("/account") ? activeClass : inactiveClass}`} />
-                    <span className={`text-[10px] font-medium ${isActive("/account") ? activeClass : inactiveClass}`}>
-                        Profil
-                    </span>
-                </Link>
+            <div className="grid grid-cols-5 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                {items.map(({ href, label, icon: Icon }) => {
+                    const active = isActive(href)
+                    return (
+                        <Link
+                            key={href}
+                            href={href}
+                            aria-current={active ? "page" : undefined}
+                            className="relative flex flex-col items-center gap-1 px-1 py-1 min-h-11 transition-colors"
+                        >
+                            <Icon
+                                className={`w-6 h-6 transition-colors ${active ? "text-[#E10A2B]" : "text-[#111216] dark:text-[#E0E0E5]"}`}
+                                fill={active && href === "/" ? "#E10A2B" : active && href === "/favoris" ? "#E10A2B" : "none"}
+                                strokeWidth={active ? 2.2 : 1.8}
+                            />
+                            <span
+                                className={`text-[10.5px] leading-none transition-colors ${
+                                    active
+                                        ? "font-semibold text-[#E10A2B]"
+                                        : "font-medium text-[#111216] dark:text-[#E0E0E5]"
+                                }`}
+                            >
+                                {label}
+                            </span>
+                            <span className={`mt-0.5 h-[2.5px] w-7 rounded-full ${active ? "bg-[#E10A2B]" : "bg-transparent"}`} aria-hidden="true" />
+                        </Link>
+                    )
+                })}
             </div>
         </nav>
     )

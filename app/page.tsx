@@ -1,1417 +1,872 @@
-// app/page.tsx — Redesigned homepage matching the "Life" app mobile design
+// app/page.tsx — Homepage redesigned to faithfully match the "Life" reference design
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import {
-    Search, MapPin, Star, Heart, Bell, Tag, ChevronRight,
-    User as UserIcon, BadgeCheck
+  Search,
+  Star,
+  ArrowRight,
+  Ticket,
+  MoreHorizontal,
+  ShoppingBag,
 } from "lucide-react"
-import * as LucideIcons from "lucide-react"
-import NotificationDrawer from "@/components/NotificationDrawer"
-import Logo from "@/components/Logo"
-import ImageCarousel from "@/components/ImageCarousel"
-import SearchAutocomplete from "@/components/SearchAutocomplete"
+import { RestaurantIcon, HotelIcon, CafeIcon, LotusIcon } from "@/components/LifeIcons"
+import SiteHeader from "@/components/SiteHeader"
+import CityPicker from "@/components/CityPicker"
+import { merchantPriority, restaurantFirst, matchesCategory, matchesSearch } from "@/lib/category-match"
+import VideoSlider from "@/components/VideoSlider"
 import Footer from "@/components/Footer"
-import ThemeToggle from "@/components/ThemeToggle"
-import PromoSlider from "@/components/PromoSlider"
+import {
+  MerchantDealCard,
+  OfferDealCard,
+  type MerchantCardData,
+  type OfferCardData,
+} from "@/components/LifeCards"
 
 type Category = { _id: string; name: string; slug: string; icon?: string }
-type Offer = {
-    _id: string; title: string; slug: string; shortDescription: string; coverImage: string;
-    galleryImages?: string[];
-    originalPrice: number; dealPrice: number; discountPercent: number; rating?: number;
-    reviewCount?: number; city: string; merchantId: string; featured?: boolean; categoryId: string
-}
-type Merchant = {
-    _id: string; name: string; slug: string; logo?: string; coverImage?: string; city?: string; images?: string[];
-    categories?: string[]; verified?: boolean; rating?: number; reviewCount?: number;
-    average_rating?: string; review_count?: string; active?: boolean; rank?: number
-}
-type FamilyActivity = {
-    _id: string; name: string; slug: string; image?: string; city?: string; address?: string;
-    category?: string; rating?: number; reviewCount?: number; price?: number; active?: boolean
-}
+type Offer = OfferCardData & { featured?: boolean }
+type Merchant = MerchantCardData & { verified?: boolean; active?: boolean; rank?: number; user_reviews?: { reviewer_photo?: string }[] }
 
-const iconMap: Record<string, any> = {
-    UtensilsCrossed: LucideIcons.UtensilsCrossed, Building2: LucideIcons.Building2, Waves: LucideIcons.Waves,
-    Sparkles: LucideIcons.Sparkles, Dumbbell: LucideIcons.Dumbbell, Home: LucideIcons.Home,
-    Car: LucideIcons.Car, PartyPopper: LucideIcons.PartyPopper, PawPrint: LucideIcons.PawPrint,
-    Wrench: LucideIcons.Wrench, Zap: LucideIcons.Zap, Store: LucideIcons.Store, Tag: LucideIcons.Tag,
-}
+const CITIES = [
+  { name: "Plaisir", slug: "plaisir" },
+  { name: "Versailles", slug: "versailles" },
+  { name: "Trappes", slug: "trappes" },
+  { name: "Rambouillet", slug: "rambouillet" },
+  { name: "Saint-Germain", slug: "saint-germain-en-laye" },
+  { name: "Mantes-la-Jolie", slug: "mantes-la-jolie" },
+]
+const REGION = "Île-de-France"
+const DEFAULT_HERO_IMAGE = "/life-terrace.webp"
 
-function HorizontalSection({ title, href, offers, categories, merchants, favorites, toggleFav, saveViewed }: {
-    title: string; href: string; offers: Offer[]; categories: Category[]; merchants: Merchant[]; favorites: Set<string>; toggleFav: (slug: string) => void; saveViewed?: (slug: string) => void;
-}) {
-    if (offers.length === 0) return null
-    const getMerchantName = (id: string) => merchants.find(m => m._id === id)?.name || ''
-    const getMerchantSlug = (id: string) => merchants.find(m => m._id === id)?.slug || ''
+const QUICK_CATEGORIES = [
+  { name: "Restaurants", href: "/merchants?category=restaurant", icon: RestaurantIcon },
+  { name: "Hôtels", href: "/merchants?category=sejours", icon: HotelIcon },
+  { name: "Cafés", href: "/merchants?category=cafe", icon: CafeIcon },
+  { name: "Loisirs", href: "/merchants?category=loisirs", icon: Ticket },
+  { name: "Bien-être", href: "/merchants?category=bien-etre", icon: LotusIcon },
+  { name: "Autres", href: "/categories", icon: MoreHorizontal },
+]
 
-    return (
-        <section className="mb-8">
-            <div className="flex items-center justify-between px-4 mb-4">
-                <h2 className="text-base md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>{title}</h2>
-                <Link href={href} className="text-sm text-[#FF2D55] font-medium">Voir tout</Link>
-            </div>
-            <div className="flex gap-3 overflow-x-auto px-4 pb-3 scrollbar-hide md:hidden">
-                {offers.map(offer => (
-                    <Link key={offer._id} href={`/offers/${offer.slug}`}
-                        className="shrink-0 w-64 md:w-auto rounded-2xl overflow-hidden border active:scale-[0.98] transition-transform group"
-                        style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}
-                        onClick={() => saveViewed?.(offer.slug)}>
-                        <div className="relative h-40 overflow-hidden">
-                            <ImageCarousel images={[offer.coverImage, ...(offer.galleryImages || [])].filter(Boolean)} alt={offer.title} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                            <button onClick={e => { e.preventDefault(); toggleFav(offer.slug) }}
-                                className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center"
-                                style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                <Heart className={`w-4 h-4 ${favorites.has(offer.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                            </button>
-                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white"
-                                style={{ background: 'rgba(255, 45, 85, 0.85)' }}>-{offer.discountPercent}%</span>
-                        </div>
-                        <div className="p-3.5">
-                            <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                            <p className="text-[11px] text-[#6a6a80] mb-2">
-                                {getMerchantName(offer.merchantId) || categories.find(c => c._id === offer.categoryId)?.name || 'Offre'} · {offer.city}
-                            </p>
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-baseline gap-1.5">
-                                    <span className="text-sm font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                    <span className="text-[10px] text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                    <span className="text-[11px] text-[#FF2D55] font-medium">{offer.rating ? offer.rating.toFixed(1) : '—'}</span>
-                                    <span className="text-[10px] text-[#6a6a80]">({offer.reviewCount || 0})</span>
-                                </div>
-                            </div>
-                        </div>
-                    </Link>
-                ))}
-            </div>
-            <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 px-4">
-                {offers.map(offer => (
-                    <Link key={offer._id} href={`/offers/${offer.slug}`}
-                        className="deal-card rounded-2xl overflow-hidden border group"
-                        style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}
-                        onClick={() => saveViewed?.(offer.slug)}>
-                        <div className="relative h-40 overflow-hidden">
-                            <ImageCarousel images={[offer.coverImage, ...(offer.galleryImages || [])].filter(Boolean)} alt={offer.title} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                            <button onClick={e => { e.preventDefault(); toggleFav(offer.slug) }}
-                                className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center"
-                                style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                <Heart className={`w-4 h-4 ${favorites.has(offer.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                            </button>
-                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white"
-                                style={{ background: 'rgba(255, 45, 85, 0.85)' }}>-{offer.discountPercent}%</span>
-                        </div>
-                        <div className="p-3.5">
-                            <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                            <p className="text-[11px] text-[#6a6a80] mb-2">
-                                {getMerchantName(offer.merchantId) || categories.find(c => c._id === offer.categoryId)?.name || 'Offre'} · {offer.city}
-                            </p>
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-baseline gap-1.5">
-                                    <span className="text-sm font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                    <span className="text-[10px] text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                    <span className="text-[11px] text-[#FF2D55] font-medium">{offer.rating ? offer.rating.toFixed(1) : '—'}</span>
-                                    <span className="text-[10px] text-[#6a6a80]">({offer.reviewCount || 0})</span>
-                                </div>
-                            </div>
-                        </div>
-                    </Link>
-                ))}
-            </div>
-        </section>
-    )
-}
+const CATEGORY_TABS = [
+  { name: "Restaurants", slug: "restaurant", match: /restau|cuisine|gastronomie|caf[ée]|bistro/i },
+  { name: "Beauté & Bien-être", slug: "bien-etre", match: /beaut[ée]|sant[ée]|spa|bien-[êe]tre|wellness|soin/i },
+  { name: "Sport & Fitness", slug: "sport", match: /sport|fitness|gym|musculation/i },
+  { name: "Loisirs & Sorties", slug: "loisirs", match: /loisir|sortie|activit[ée]|famille|night/i },
+]
 
-function MerchantHorizontalSection({ title, href, merchants, categories, featuredCard, favorites, toggleFav, offers }: {
-    title: string; href: string; merchants: Merchant[]; categories: Category[];
-    featuredCard?: ReactNode; favorites?: Set<string>; toggleFav?: (slug: string) => void; offers?: Offer[];
-}) {
-    const idStr = (id: any) => typeof id === 'string' ? id : id?.$oid || id?.toString?.() || String(id)
-    const getOfferCount = (merchantId: any) => offers?.filter(o => o.merchantId === idStr(merchantId)).length || 0
-    const getMaxDiscount = (merchantId: any) => {
-        const merchOffers = offers?.filter(o => o.merchantId === idStr(merchantId)) || []
-        if (merchOffers.length === 0) return null
-        return Math.max(...merchOffers.map(o => o.discountPercent))
-    }
-    if (merchants.length === 0 && !featuredCard) return null
-    return (
-        <section className="mb-8">
-            {title && (
-                <div className="flex items-center justify-between px-4 mb-4">
-                    <h2 className="text-base md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>{title}</h2>
-                    <Link href={href} className="text-sm text-[#FF2D55] font-medium">Voir tout</Link>
-                </div>
-            )}
-            <div className="flex gap-3 overflow-x-auto px-4 pb-3 scrollbar-hide md:hidden">
-                {featuredCard}
-                {merchants.map(m => (
-                    <Link key={m._id} href={`/merchants/${m.slug}`}
-                        className="shrink-0 w-64 rounded-2xl overflow-hidden border active:scale-[0.98] transition-transform group"
-                        style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                        <div className="relative h-40 overflow-hidden">
-                            <ImageCarousel images={[m.coverImage || '', ...(m.images || []), m.logo || ''].filter(Boolean)} alt={m.name} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent z-1 pointer-events-none" />
-                            {toggleFav && (
-                                <button onClick={e => { e.preventDefault(); toggleFav(m.slug) }}
-                                    className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center z-2 pointer-events-auto"
-                                    style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                    <Heart className={`w-4 h-4 ${favorites?.has(m.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                                </button>
-                            )}
-                            {getOfferCount(m._id) > 0 && (
-                                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white flex items-center gap-1 z-2 pointer-events-none"
-                                    style={{ background: 'rgba(255, 45, 85, 0.85)' }}>
-                                    <Tag className="w-2.5 h-2.5" />{getOfferCount(m._id)} offres
-                                </span>
-                            )}
-                        </div>
-                        <div className="p-3.5">
-                            <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{m.name}</h3>
-                            <p className="text-[11px] text-[#6a6a80] mb-2">{m.categories?.[0] || 'Marchand'} · {m.city}</p>
-                            <div className="flex items-center justify-between">
-                                {getMaxDiscount(m._id) != null && (
-                                    <span className="px-2 py-0.5 rounded-md text-xs font-bold text-white"
-                                        style={{ background: 'linear-gradient(135deg, rgba(255,45,85,0.9), rgba(204,36,68,0.9))' }}>Jusqu'à -{getMaxDiscount(m._id)}%</span>
-                                )}
-                                <div className="flex items-center gap-1">
-                                    <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                    <span className="text-[11px] text-[#FF2D55] font-medium">{m.rating ? m.rating.toFixed(1) : (m.average_rating || '—')}</span>
-                                    <span className="text-[10px] text-[#6a6a80]">({m.reviewCount || m.review_count || 0})</span>
-                                </div>
-                            </div>
-                        </div>
-                    </Link>
-                ))}
-            </div>
-            <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 px-4">
-                {featuredCard}
-                {merchants.map(m => (
-                    <Link key={m._id} href={`/merchants/${m.slug}`}
-                        className="deal-card rounded-2xl overflow-hidden border group"
-                        style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                        <div className="relative h-40 overflow-hidden">
-                            <ImageCarousel images={[m.coverImage || '', ...(m.images || []), m.logo || ''].filter(Boolean)} alt={m.name} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent z-1 pointer-events-none" />
-                            {toggleFav && (
-                                <button onClick={e => { e.preventDefault(); toggleFav(m.slug) }}
-                                    className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center z-2 pointer-events-auto"
-                                    style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                    <Heart className={`w-4 h-4 ${favorites?.has(m.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                                </button>
-                            )}
-                            {getOfferCount(m._id) > 0 && (
-                                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white flex items-center gap-1 z-2 pointer-events-none"
-                                    style={{ background: 'rgba(255, 45, 85, 0.85)' }}>
-                                    <Tag className="w-2.5 h-2.5" />{getOfferCount(m._id)} offres
-                                </span>
-                            )}
-                        </div>
-                        <div className="p-3.5">
-                            <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{m.name}</h3>
-                            <p className="text-[11px] text-[#6a6a80] mb-2">{m.categories?.[0] || 'Marchand'} · {m.city}</p>
-                            <div className="flex items-center justify-between">
-                                {getMaxDiscount(m._id) != null && (
-                                    <span className="px-2 py-0.5 rounded-md text-xs font-bold text-white"
-                                        style={{ background: 'linear-gradient(135deg, rgba(255,45,85,0.9), rgba(204,36,68,0.9))' }}>Jusqu'à -{getMaxDiscount(m._id)}%</span>
-                                )}
-                                <div className="flex items-center gap-1">
-                                    <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                    <span className="text-xs text-[#FF2D55] font-medium">{m.rating ? m.rating.toFixed(1) : (m.average_rating || '—')}</span>
-                                    <span className="text-[10px] text-[#6a6a80]">({m.reviewCount || m.review_count || 0})</span>
-                                </div>
-                            </div>
-                        </div>
-                    </Link>
-                ))}
-            </div>
-        </section>
-    )
-}
-
-function OfferGrid({ offers, categories, merchants, favorites, toggleFav, saveViewed }: {
-    offers: Offer[]; categories: Category[]; merchants: Merchant[]; favorites: Set<string>; toggleFav: (slug: string) => void; saveViewed?: (slug: string) => void;
-}) {
-    const getMerchantName = (id: string) => merchants.find(m => m._id === id)?.name || ''
-    const getMerchantSlug = (id: string) => merchants.find(m => m._id === id)?.slug || ''
-    if (offers.length === 0) return (
-        <div className="px-4 py-8 text-center"><p className="text-sm text-[#6a6a80]">Aucune offre pour le moment</p></div>
-    )
-    return (
-        <>
-            <div className="flex gap-3 overflow-x-auto px-4 pb-3 scrollbar-hide md:hidden">
-                {offers.map(offer => (
-                    <Link key={offer._id} href={`/offers/${offer.slug}`}
-                        className="shrink-0 w-64 md:w-auto rounded-2xl overflow-hidden border active:scale-[0.98] transition-transform group"
-                        style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}
-                        onClick={() => saveViewed?.(offer.slug)}>
-                        <div className="relative h-40 overflow-hidden">
-                            <ImageCarousel images={[offer.coverImage, ...(offer.galleryImages || [])].filter(Boolean)} alt={offer.title} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                            <button onClick={e => { e.preventDefault(); toggleFav(offer.slug) }}
-                                className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center"
-                                style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                <Heart className={`w-4 h-4 ${favorites.has(offer.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                            </button>
-                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white"
-                                style={{ background: 'rgba(255, 45, 85, 0.85)' }}>-{offer.discountPercent}%</span>
-                        </div>
-                        <div className="p-3.5">
-                            <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                            <p className="text-[11px] text-[#6a6a80] mb-2">
-                                {getMerchantName(offer.merchantId) || categories.find(c => c._id === offer.categoryId)?.name || 'Offre'} · {offer.city}
-                            </p>
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-baseline gap-1.5">
-                                    <span className="text-sm font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                    <span className="text-[10px] text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                    <span className="text-[11px] text-[#FF2D55] font-medium">{offer.rating ? offer.rating.toFixed(1) : '—'}</span>
-                                    <span className="text-[10px] text-[#6a6a80]">({offer.reviewCount || 0})</span>
-                                </div>
-                            </div>
-                        </div>
-                    </Link>
-                ))}
-            </div>
-            <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 px-4">
-                {offers.map(offer => (
-                    <Link key={offer._id} href={`/offers/${offer.slug}`}
-                        className="deal-card rounded-2xl overflow-hidden border group"
-                        style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}
-                        onClick={() => saveViewed?.(offer.slug)}>
-                        <div className="relative h-40 overflow-hidden">
-                            <ImageCarousel images={[offer.coverImage, ...(offer.galleryImages || [])].filter(Boolean)} alt={offer.title} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                            <button onClick={e => { e.preventDefault(); toggleFav(offer.slug) }}
-                                className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center"
-                                style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                <Heart className={`w-4 h-4 ${favorites.has(offer.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                            </button>
-                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white"
-                                style={{ background: 'rgba(255, 45, 85, 0.85)' }}>-{offer.discountPercent}%</span>
-                        </div>
-                        <div className="p-3.5">
-                            <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                            <p className="text-[11px] text-[#6a6a80] mb-2">
-                                {getMerchantName(offer.merchantId) || categories.find(c => c._id === offer.categoryId)?.name || 'Offre'} · {offer.city}
-                            </p>
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-baseline gap-1.5">
-                                    <span className="text-sm font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                    <span className="text-[10px] text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                    <span className="text-[11px] text-[#FF2D55] font-medium">{offer.rating ? offer.rating.toFixed(1) : '—'}</span>
-                                    <span className="text-[10px] text-[#6a6a80]">({offer.reviewCount || 0})</span>
-                                </div>
-                            </div>
-                        </div>
-                    </Link>
-                ))}
-            </div>
-        </>
-    )
-}
-
-/* ─── Skeleton components ─────────────────────────────────── */
-const skelBase = "rounded-lg animate-pulse"
-const skelBg = { background: 'var(--surface-2)' }
-
-function SkeletonOfferCard() {
-    return (
-        <div className={`shrink-0 w-64 md:w-auto rounded-2xl overflow-hidden border`}
-            style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-            <div className={`h-40 ${skelBase}`} style={skelBg} />
-            <div className="p-3.5 space-y-2.5">
-                <div className={`h-3.5 w-3/4 ${skelBase}`} style={skelBg} />
-                <div className={`h-3 w-1/2 ${skelBase}`} style={skelBg} />
-                <div className="flex items-center justify-between">
-                    <div className={`h-3 w-16 ${skelBase}`} style={skelBg} />
-                    <div className={`h-3 w-10 ${skelBase}`} style={skelBg} />
-                </div>
-            </div>
+function SkeletonCard() {
+  return (
+    <div
+      className="rounded-2xl overflow-hidden border animate-pulse"
+      style={{ background: "var(--card)", borderColor: "var(--card-border)" }}
+    >
+      <div className="aspect-[4/3] w-full" style={{ background: "var(--surface-2)" }} />
+      <div className="p-3 space-y-2">
+        <div className="h-3.5 w-3/4 rounded" style={{ background: "var(--surface-2)" }} />
+        <div className="h-3 w-1/2 rounded" style={{ background: "var(--surface-2)" }} />
+        <div className="flex justify-between pt-1">
+          <div className="h-3 w-16 rounded" style={{ background: "var(--surface-2)" }} />
+          <div className="h-3 w-12 rounded" style={{ background: "var(--surface-2)" }} />
         </div>
-    )
-}
-
-function SkeletonMerchantCard() {
-    return (
-        <div className="shrink-0 w-64 md:w-auto rounded-2xl overflow-hidden border"
-            style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-            <div className={`h-40 ${skelBase}`} style={skelBg} />
-            <div className="p-3.5 space-y-2.5">
-                <div className={`h-3.5 w-3/4 ${skelBase}`} style={skelBg} />
-                <div className={`h-3 w-1/2 ${skelBase}`} style={skelBg} />
-                <div className="flex items-center justify-between">
-                    <div className={`h-5 w-20 ${skelBase} rounded-md`} style={skelBg} />
-                    <div className={`h-3 w-10 ${skelBase}`} style={skelBg} />
-                </div>
-            </div>
-        </div>
-    )
-}
-
-function SkeletonCategory() {
-    return (
-        <div className="shrink-0 flex flex-col items-center gap-2.5 pt-4 pb-3 px-3 rounded-2xl"
-            style={{ background: 'var(--surface-1)', border: '1px solid var(--card-border)', minWidth: '76px' }}>
-            <div className={`w-6 h-6 ${skelBase} rounded-full`} style={skelBg} />
-            <div className={`h-2.5 w-12 ${skelBase}`} style={skelBg} />
-        </div>
-    )
-}
-
-function SkeletonFamilyCard() {
-    return (
-        <div className="shrink-0 w-40 md:w-auto rounded-2xl overflow-hidden border"
-            style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-            <div className={`h-28 ${skelBase}`} style={skelBg} />
-            <div className="p-2.5 space-y-2">
-                <div className={`h-3 w-3/4 ${skelBase}`} style={skelBg} />
-                <div className="flex items-center justify-between">
-                    <div className={`h-3 w-10 ${skelBase}`} style={skelBg} />
-                    <div className={`h-3 w-6 ${skelBase}`} style={skelBg} />
-                </div>
-            </div>
-        </div>
-    )
-}
-
-function SkeletonCityCard() {
-    return (
-        <div className="relative rounded-2xl overflow-hidden h-28 md:h-36"
-            style={{ background: 'var(--surface-1)', border: '1px solid var(--card-border)' }}>
-            <div className={`absolute inset-0 ${skelBase}`} style={skelBg} />
-            <div className="relative z-10 p-4 flex flex-col justify-end h-full space-y-1.5">
-                <div className={`h-2.5 w-16 ${skelBase}`} style={skelBg} />
-                <div className={`h-4 w-20 ${skelBase}`} style={skelBg} />
-            </div>
-        </div>
-    )
-}
-
-function SkeletonListCard() {
-    return (
-        <div className="flex gap-3 rounded-2xl border p-3"
-            style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-            <div className={`w-24 h-24 rounded-xl shrink-0 ${skelBase}`} style={skelBg} />
-            <div className="flex-1 space-y-2 py-0.5">
-                <div className={`h-2.5 w-20 ${skelBase}`} style={skelBg} />
-                <div className={`h-3.5 w-3/4 ${skelBase}`} style={skelBg} />
-                <div className="flex items-center justify-between">
-                    <div className={`h-4 w-14 ${skelBase}`} style={skelBg} />
-                    <div className={`h-3 w-8 ${skelBase}`} style={skelBg} />
-                </div>
-            </div>
-        </div>
-    )
-}
-
-function SkeletonDesktopGridCard() {
-    return (
-        <div className="rounded-2xl overflow-hidden border"
-            style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-            <div className={`h-44 ${skelBase}`} style={skelBg} />
-            <div className="p-4 space-y-2.5">
-                <div className={`h-2.5 w-20 ${skelBase}`} style={skelBg} />
-                <div className={`h-3.5 w-3/4 ${skelBase}`} style={skelBg} />
-                <div className={`h-3 w-full ${skelBase}`} style={skelBg} />
-                <div className="flex items-center justify-between">
-                    <div className={`h-4 w-16 ${skelBase}`} style={skelBg} />
-                    <div className={`h-3 w-10 ${skelBase}`} style={skelBg} />
-                </div>
-            </div>
-        </div>
-    )
-}
-
-function SkeletonSection({ title, children }: { title: string; children: ReactNode }) {
-    return (
-        <section className="mb-8">
-            <div className="flex items-center justify-between px-4 mb-4">
-                <div className={`h-5 w-32 ${skelBase}`} style={skelBg} />
-                <div className={`h-3.5 w-16 ${skelBase}`} style={skelBg} />
-            </div>
-            {children}
-        </section>
-    )
-}
-
-function SkeletonHorizontalCards({ count = 4, CardComp }: { count?: number; CardComp: () => React.JSX.Element }) {
-    return (
-        <>
-            <div className="flex gap-3 overflow-x-auto px-4 pb-3 scrollbar-hide md:hidden">
-                {Array.from({ length: count }).map((_, i) => <CardComp key={i} />)}
-            </div>
-            <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 px-4">
-                {Array.from({ length: count }).map((_, i) => <CardComp key={i} />)}
-            </div>
-        </>
-    )
+      </div>
+    </div>
+  )
 }
 
 export default function HomePage() {
-    const { data: session } = useSession()
-    const [categories, setCategories] = useState<Category[]>([])
-    const [offers, setOffers] = useState<Offer[]>([])
-    const [merchants, setMerchants] = useState<Merchant[]>([])
-    const [loading, setLoading] = useState(true)
-    // searchQuery state removed — SearchAutocomplete manages its own state
-    const [favorites, setFavorites] = useState<Set<string>>(new Set())
-    const [notifOpen, setNotifOpen] = useState(false)
-    const [unreadNotifCount, setUnreadNotifCount] = useState(0)
-    const [recentlyViewed, setRecentlyViewed] = useState<string[]>([])
-    const [activeCity, setActiveCity] = useState("all")
-    const [activeCategoryTab, setActiveCategoryTab] = useState("restaurant")
-    const [allOffersCity, setAllOffersCity] = useState<string>("all")
-    const [allOffersCategory, setAllOffersCategory] = useState<string>("all")
-    const [familyActivities, setFamilyActivities] = useState<FamilyActivity[]>([])
-    const [heroScrolled, setHeroScrolled] = useState(false)
+  const router = useRouter()
+  const [categories, setCategories] = useState<Category[]>([])
+  const [offers, setOffers] = useState<Offer[]>([])
+  const [merchants, setMerchants] = useState<Merchant[]>([])
+  const [loading, setLoading] = useState(true)
+  const [favorites, setFavorites] = useState<Set<string>>(new Set())
+  const [recentlyViewed, setRecentlyViewed] = useState<string[]>([])
 
-    const defaultPlaceholders = [
-    'un restaurant',
-    'un spa',
-    'une salle de sport',
-    'un hôtel',
-    'un bar ou club',
-    'une activité en famille',
-    ]
-    const dynamicPlaceholders = categories.length > 0
-        ? categories.slice(0, 6).map(c => {
-            const first = c.name.charAt(0).toLowerCase()
-            const vowels = 'aeiouyéèêà'
-            const article = vowels.includes(first) ? 'une ' : 'un '
-            return article + c.name.toLowerCase()
-          })
-        : defaultPlaceholders
+  // Hero search state
+  const [searchQuery, setSearchQuery] = useState("")
+  const [heroCity, setHeroCity] = useState(REGION)
+  const [heroBgImage, setHeroBgImage] = useState(DEFAULT_HERO_IMAGE)
+  const reduceMotion = useReducedMotion()
 
-    useEffect(() => {
-        const onScroll = () => setHeroScrolled(window.scrollY > 200)
-        window.addEventListener('scroll', onScroll, { passive: true })
-        return () => window.removeEventListener('scroll', onScroll)
-    }, [])
+  // Filters
+  const [activeCity, setActiveCity] = useState("all")
+  const [activeCategoryTab, setActiveCategoryTab] = useState("restaurant")
+  const [allOffersCity, setAllOffersCity] = useState("all")
+  const [allOffersCategory, setAllOffersCategory] = useState("all")
 
+  const selectHeroCity = (city: string) => {
+    setHeroCity(city)
+    setActiveCity(CITIES.find(option => option.name === city)?.slug || "all")
+  }
 
-    useEffect(() => {
-        Promise.all([
-            fetch('/api/categories').then(r => r.json()),
-            fetch('/api/offers?status=active').then(r => r.json()),
-            fetch('/api/merchants').then(r => r.json()),
-            fetch('/api/family-activities').then(r => r.json()),
-        ]).then(([cats, offs, merch, fa]) => {
-            setCategories(Array.isArray(cats) ? cats : [])
-            setOffers(Array.isArray(offs) ? offs : [])
-            setMerchants(Array.isArray(merch) ? merch : [])
-            setFamilyActivities(Array.isArray(fa) ? fa : [])
-            setLoading(false)
-        }).catch(() => setLoading(false))
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/categories").then((r) => r.json()),
+      fetch("/api/offers?status=active").then((r) => r.json()),
+      fetch("/api/merchants").then((r) => r.json()),
+    ])
+      .then(([cats, offs, merch]) => {
+        setCategories(Array.isArray(cats) ? restaurantFirst(cats) : [])
+        setOffers(Array.isArray(offs) ? offs : [])
+        setMerchants(Array.isArray(merch) ? merch : [])
+        setLoading(false)
+      })
+      .catch(() => setLoading(false))
 
-        // Fetch unread notification count
-        fetch('/api/notifications?audience=user&limit=1')
-            .then(r => r.json())
-            .then(d => setUnreadNotifCount(d.unreadCount || 0))
-            .catch(() => {})
+    const favs: string[] = JSON.parse(localStorage.getItem("life_favorites") || "[]")
+    setFavorites(new Set(favs))
+    const recent: string[] = JSON.parse(localStorage.getItem("life_recent") || "[]")
+    setRecentlyViewed(recent)
+  }, [])
 
-        // Load favorites from localStorage
-        const favs: string[] = JSON.parse(localStorage.getItem('life_favorites') || '[]')
-        setFavorites(new Set(favs))
+  const toggleFav = (slug: string) => {
+    const favs: string[] = JSON.parse(localStorage.getItem("life_favorites") || "[]")
+    const updated = favs.includes(slug) ? favs.filter((f) => f !== slug) : [...favs, slug]
+    localStorage.setItem("life_favorites", JSON.stringify(updated))
+    setFavorites(new Set(updated))
+  }
 
-        const recent: string[] = JSON.parse(localStorage.getItem('life_recent') || '[]')
-        setRecentlyViewed(recent)
-    }, [])
+  const saveViewed = (slug: string) => {
+    const existing: string[] = JSON.parse(localStorage.getItem("life_recent") || "[]")
+    const updated = [slug, ...existing.filter((s) => s !== slug)].slice(0, 10)
+    localStorage.setItem("life_recent", JSON.stringify(updated))
+    setRecentlyViewed(updated)
+  }
 
-    const toggleFav = (slug: string) => {
-        const favs: string[] = JSON.parse(localStorage.getItem('life_favorites') || '[]')
-        let updated: string[]
-        if (favs.includes(slug)) {
-            updated = favs.filter(f => f !== slug)
-        } else {
-            updated = [...favs, slug]
-        }
-        localStorage.setItem('life_favorites', JSON.stringify(updated))
-        setFavorites(new Set(updated))
+  const handleHeroSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = searchQuery.trim()
+    if (heroCity !== REGION) {
+      const params = new URLSearchParams({ city: heroCity })
+      if (q) params.set("q", q)
+      router.push(`/merchants?${params.toString()}`)
+      return
     }
-
-    const saveViewed = (slug: string) => {
-        const existing: string[] = JSON.parse(localStorage.getItem('life_recent') || '[]')
-        const updated = [slug, ...existing.filter(s => s !== slug)].slice(0, 10)
-        localStorage.setItem('life_recent', JSON.stringify(updated))
-        setRecentlyViewed(updated)
+    if (q) {
+      router.push(`/search?q=${encodeURIComponent(q)}`)
+      return
     }
+    router.push("/merchants")
+  }
 
-    const featuredOffers = offers.filter(o => o.featured)
-    const cities = [
-        { name: 'Plaisir', slug: 'plaisir' },
-        { name: 'Versailles', slug: 'versailles' },
-        { name: 'Trappes', slug: 'trappes' },
-        { name: 'Rambouillet', slug: 'rambouillet' },
-        { name: 'Saint-Germain', slug: 'saint-germain-en-laye' },
-        { name: 'Mantes-la-Jolie', slug: 'mantes-la-jolie' },
-    ]
-    const categoryTabs = [
-        { name: 'Meilleurs restaurants', slug: 'restaurant', match: /restau|restaurant|cuisine|gastronomie/i },
-        { name: 'Beauté & Santé', slug: 'beaute-sante', match: /beauté|beaute|santé|sante|spa|bien-être|wellness|soin/i },
-        { name: 'Sport & Fitness', slug: 'sport-fitness', match: /sport|fitness|gym|musculation/i },
-        { name: 'Shopping & Mode', slug: 'shopping', match: /shopping|boutique|mode/i },
-    ]
-    const activeCityData = cities.find(c => c.slug === activeCity) || { name: 'Toutes', slug: 'all' }
-    const cityOffers = activeCity === 'all' ? offers.slice(0, 8) : offers.filter(o => {
-        const city = o.city.toLowerCase()
-        const name = activeCityData.name.toLowerCase()
-        return city.includes(name) || name.includes(city)
-    }).slice(0, 8)
-    const rankOrder = (m: Merchant) => m.rank === 1 ? 0 : m.rank === 2 ? 1 : 2
-    const cityMerchants = (activeCity === 'all' ? [...merchants] : merchants.filter(m => {
-        const mCity = (m.city || '').toLowerCase()
-        const name = activeCityData.name.toLowerCase()
-        return mCity.includes(name) || name.includes(mCity)
-    })).sort((a, b) => rankOrder(a) - rankOrder(b)).slice(0, 8)
-    const activeCategoryData = categoryTabs.find(c => c.slug === activeCategoryTab)!
-    const categoryOffers = offers.filter(o => {
-        const cat = categories.find(c => c._id === o.categoryId)
-        return cat && activeCategoryData.match.test(cat.name)
-    }).slice(0, 8)
-    const uniqueCities = Array.from(new Set(offers.map(o => o.city).filter(Boolean))).sort()
-    const allCitiesFilter = [{ name: 'Toutes les villes', slug: 'all' }, ...uniqueCities.map(c => ({ name: c, slug: c.toLowerCase() }))]
-    const allCategoriesFilter = [{ _id: 'all', name: 'Toutes les catégories', slug: 'all' }, ...categories]
-    const filteredOffers = offers.filter(o => {
-        const cityMatch = allOffersCity === 'all' || o.city.toLowerCase().includes(allOffersCity.toLowerCase()) || allOffersCity.toLowerCase().includes(o.city.toLowerCase())
-        const categoryMatch = allOffersCategory === 'all' || o.categoryId === allOffersCategory
-        return cityMatch && categoryMatch
-    })
-    const getMerchantName = (id: string) => merchants.find(m => m._id === id)?.name || ''
-    const getMerchantCity = (id: string) => merchants.find(m => m._id === id)?.city || ''
-    const getMerchantSlug = (id: string) => merchants.find(m => m._id === id)?.slug || ''
-    const userName = session?.user?.name?.split(' ')[0] || ''
+  const idStr = (id: unknown) => (typeof id === "string" ? id : String(id || ""))
+  const getCategoryName = (id: string) => categories.find((c) => c._id === id)?.name || "Bon plan"
+  const getMerchantName = (id: string) => merchants.find((m) => m._id === id)?.name || ""
+  const getOfferCount = (merchantId: unknown) => offers.filter((o) => o.merchantId === idStr(merchantId)).length
+  const getFromPrice = (merchantId: string) => {
+    const prices = offers.filter((offer) => offer.merchantId === merchantId && offer.dealPrice > 0).map((offer) => offer.dealPrice)
+    return prices.length ? Math.min(...prices) : undefined
+  }
+  const getMaxDiscount = (merchantId: unknown) => {
+    const list = offers.filter((o) => o.merchantId === idStr(merchantId))
+    if (list.length === 0) return null
+    return Math.max(...list.map((o) => o.discountPercent))
+  }
 
-    const popularOffers = [...offers].sort((a, b) => (b.reviewCount || 0) - (a.reviewCount || 0)).slice(0, 8)
-    const bestRatedOffers = [...offers].filter(o => (o.rating || 0) >= 4).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 8)
-    const spaRestoHotelOffers = offers.filter(o => {
-        const cat = categories.find(c => c._id === o.categoryId)
-        return cat && /spa|restau|restaurant|hôtel|hotel|héberg|bien-être|wellness/i.test(cat.name)
-    }).slice(0, 8)
+  const activeMerchants = useMemo(() => merchants.filter((m) => m.active !== false), [merchants])
 
-    // Merchant-based sections — controlled by rank field:
-    //   rank 1 → "Nos recommandations"
-    //   rank 2 → "Les plus populaires"
-    //   no rank / other → sorted by review count for popular fallback
-    const recMerchants = merchants.filter(m => m.active !== false && m.rank === 1).slice(0, 8)
-    const popularMerchants = (() => {
-        const ranked = merchants.filter(m => m.rank === 2)
-        if (ranked.length >= 4) return ranked.slice(0, 8)
-        // Fallback: fill with top-reviewed merchants (exclude rank 1 to avoid duplication)
-        const byReviews = [...merchants]
-            .filter(m => m.rank !== 1)
-            .sort((a, b) => (parseInt(b.review_count || '0') || b.reviewCount || 0) - (parseInt(a.review_count || '0') || a.reviewCount || 0))
-        return [...ranked, ...byReviews.filter(m => !ranked.some(r => r._id === m._id))].slice(0, 8)
-    })()
-    const bestRatedMerchants = [...merchants].filter(m => {
-        const r = m.rating || parseFloat(m.average_rating || '0')
-        return r >= 4
-    }).sort((a, b) => (b.rating || parseFloat(b.average_rating || '0') || 0) - (a.rating || parseFloat(a.average_rating || '0') || 0)).slice(0, 8)
-    const beautyMerchants = merchants.filter(m => {
-        return m.categories?.some(c => /beauté|beaute|santé|sante|spa|bien-être|wellness|soin|coiff|esth/i.test(c))
-    }).slice(0, 8)
-    const restaurantMerchants = merchants.filter(m => {
-        return m.categories?.some(c => /restau|restaurant|cuisine|gastronomie|bistro|café|cafe/i.test(c))
-    }).slice(0, 8)
-    const newOffers = [...offers].reverse().slice(0, 8)
-    const recentOffers = recentlyViewed
-        .map(slug => offers.find(o => o.slug === slug))
-        .filter((o): o is Offer => !!o)
-
-    return (
-        <div className="min-h-screen pb-24 md:pb-0" style={{ background: 'var(--surface-0)' }}>
-
-            {/* ═══════════ MOBILE HEADER ═══════════ */}
-            <header className="sticky top-0 z-50 px-4 pt-4 pb-3 md:hidden" style={{ background: 'var(--header-bg)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)' }}>
-                <div className="flex items-center justify-between">
-                    <Logo size="lg" />
-                    <div className="flex items-center gap-1">
-                        <ThemeToggle />
-                        <button onClick={() => setNotifOpen(true)} className="relative p-2">
-                            <Bell className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} />
-                            {unreadNotifCount > 0 && (
-                                <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #FF2D55, #CC2444)' }}>
-                                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
-                                </span>
-                            )}
-                        </button>
-                    </div>
-                </div>
-            </header>
-
-            {/* ═══════════ DESKTOP NAVBAR ═══════════ */}
-            <nav className="hidden md:block sticky top-0 z-50 transition-all duration-300"
-                style={{ background: heroScrolled ? 'var(--header-bg)' : 'transparent', backdropFilter: heroScrolled ? 'blur(12px)' : 'none', borderBottom: heroScrolled ? '1px solid var(--border)' : '1px solid transparent' }}>
-                <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-6">
-                    <Logo size="lg" />
-                    {/* Search bar — only visible when scrolled past hero */}
-                    {heroScrolled && (
-                        <SearchAutocomplete
-                            placeholders={dynamicPlaceholders}
-                            variant="compact"
-                            className="flex-1 max-w-lg mx-auto"
-                            idPrefix="nav-search"
-                        />
-                    )}
-                    {!heroScrolled && <div className="flex-1" />}
-                    <div className="flex items-center gap-4">
-                        <Link href="/" className="text-sm text-[#FF2D55] hover:text-[#FF4D7A] transition-colors font-medium">
-                            Explore
-                        </Link>
-                        <Link href="/map" className="text-sm transition-colors" style={{ color: 'var(--text-secondary)' }}>
-                            Map
-                        </Link>
-                        <ThemeToggle />
-                        <button onClick={() => setNotifOpen(true)} className="relative transition-colors" style={{ color: 'var(--text-secondary)' }}>
-                            <Bell className="w-5 h-5" />
-                            {unreadNotifCount > 0 && (
-                                <span className="absolute -top-1 -right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #FF2D55, #CC2444)' }}>
-                                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
-                                </span>
-                            )}
-                        </button>
-                        <Link href="/favoris" className="transition-colors" style={{ color: 'var(--text-secondary)' }}>
-                            <Heart className="w-5 h-5" />
-                        </Link>
-                        {session ? (
-                            (() => {
-                                const role = (session.user as any)?.role
-                                if (role === "admin" || role === "merchant") {
-                                    return (
-                                        <Link href="/admin" className="transition-colors" style={{ color: 'var(--text-secondary)' }}>
-                                            <UserIcon className="w-5 h-5" />
-                                        </Link>
-                                    )
-                                }
-                                return (
-                                    <Link href="/account" className="transition-colors" style={{ color: 'var(--text-secondary)' }}>
-                                        <UserIcon className="w-5 h-5" />
-                                    </Link>
-                                )
-                            })()
-                        ) : (
-                            <Link href="/login" className="transition-colors" style={{ color: 'var(--text-secondary)' }}>
-                                <UserIcon className="w-5 h-5" />
-                            </Link>
-                        )}
-                    </div>
-                </div>
-            </nav>
-
-            <main className="max-w-7xl mx-auto">
-                {loading ? (
-                    <>
-                        {/* Skeleton: Categories */}
-                        <section className="px-4 mb-8">
-                            <div className="flex items-center justify-between mb-4">
-                                <div className={`h-5 w-36 ${skelBase}`} style={skelBg} />
-                                <div className={`h-3.5 w-16 ${skelBase}`} style={skelBg} />
-                            </div>
-                            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide -mx-4 px-4">
-                                {Array.from({ length: 8 }).map((_, i) => <SkeletonCategory key={i} />)}
-                            </div>
-                        </section>
-
-                        {/* Skeleton: Merchant sections */}
-                        <SkeletonSection title="rec">
-                            <SkeletonHorizontalCards count={4} CardComp={SkeletonMerchantCard} />
-                        </SkeletonSection>
-                        <SkeletonSection title="pop">
-                            <SkeletonHorizontalCards count={4} CardComp={SkeletonMerchantCard} />
-                        </SkeletonSection>
-                        <SkeletonSection title="rated">
-                            <SkeletonHorizontalCards count={4} CardComp={SkeletonMerchantCard} />
-                        </SkeletonSection>
-
-                        {/* Skeleton: Featured offers */}
-                        <SkeletonSection title="feat">
-                            <SkeletonHorizontalCards count={4} CardComp={SkeletonOfferCard} />
-                        </SkeletonSection>
-
-                        {/* Skeleton: City cards */}
-                        <section className="px-4 mb-8">
-                            <div className="flex items-center justify-between mb-4">
-                                <div className={`h-5 w-36 ${skelBase}`} style={skelBg} />
-                            </div>
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                {Array.from({ length: 4 }).map((_, i) => <SkeletonCityCard key={i} />)}
-                            </div>
-                        </section>
-
-                        {/* Skeleton: Category cards */}
-                        <section className="px-4 mb-8">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                {Array.from({ length: 2 }).map((_, i) => (
-                                    <div key={i} className="relative rounded-2xl overflow-hidden h-32 md:h-40 animate-pulse"
-                                        style={{ background: 'var(--surface-2)', border: '1px solid var(--card-border)' }}>
-                                        <div className={`absolute inset-0 ${skelBase}`} style={skelBg} />
-                                    </div>
-                                ))}
-                            </div>
-                        </section>
-
-                        {/* Skeleton: Family activities */}
-                        <section className="px-4 mb-8">
-                            <div className="flex items-center justify-between mb-4">
-                                <div className={`h-5 w-40 ${skelBase}`} style={skelBg} />
-                                <div className={`h-3.5 w-16 ${skelBase}`} style={skelBg} />
-                            </div>
-                            <div className="flex gap-3 overflow-x-auto pb-3 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 gap-3">
-                                {Array.from({ length: 5 }).map((_, i) => <SkeletonFamilyCard key={i} />)}
-                            </div>
-                        </section>
-
-                        {/* Skeleton: More merchant sections */}
-                        <SkeletonSection title="beauty">
-                            <SkeletonHorizontalCards count={4} CardComp={SkeletonMerchantCard} />
-                        </SkeletonSection>
-                        <SkeletonSection title="resto">
-                            <SkeletonHorizontalCards count={4} CardComp={SkeletonMerchantCard} />
-                        </SkeletonSection>
-
-                        {/* Skeleton: All offers */}
-                        <section className="px-4 mb-8">
-                            <div className="flex items-center justify-between mb-4">
-                                <div className={`h-5 w-36 ${skelBase}`} style={skelBg} />
-                                <div className={`h-3 w-20 ${skelBase}`} style={skelBg} />
-                            </div>
-                            <div className="mb-4 space-y-2">
-                                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-                                    {Array.from({ length: 5 }).map((_, i) => <div key={i} className={`shrink-0 h-7 w-20 ${skelBase} rounded-full`} style={skelBg} />)}
-                                </div>
-                                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-                                    {Array.from({ length: 5 }).map((_, i) => <div key={i} className={`shrink-0 h-7 w-24 ${skelBase} rounded-full`} style={skelBg} />)}
-                                </div>
-                            </div>
-                            <div className="space-y-3 md:hidden">
-                                {Array.from({ length: 4 }).map((_, i) => <SkeletonListCard key={i} />)}
-                            </div>
-                            <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 gap-4">
-                                {Array.from({ length: 4 }).map((_, i) => <SkeletonDesktopGridCard key={i} />)}
-                            </div>
-                        </section>
-                    </>
-                ) : (
-                <>
-                <div className="px-4 pt-4 pb-6 md:hidden">
-                       <p className="text-sm text-[#8888a0]">
-                        Bonjour {userName ? <span className="text-[#FF2D55] font-medium">{userName}</span> : <span className="text-[#FF2D55]"></span>}
-                    </p>
-                    <h1 className="text-xl font-bold mt-0.5 mb-4" style={{ color: 'var(--text-primary)' }}>
-                        Que cherchez-vous<br />en Île-de-France ?
-                    </h1>
-                    <SearchAutocomplete
-                        placeholders={defaultPlaceholders}
-                        idPrefix="mobile-search"
-                    />
-                </div>
-                
-
-                {/* ═══════════ DESKTOP HERO ═══════════ */}
-                <section className="hidden md:block py-20 px-4 relative overflow-hidden">
-                    {/* Subtle background glow */}
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full opacity-20 pointer-events-none"
-                        style={{ background: 'radial-gradient(ellipse, rgba(255,45,85,0.3) 0%, transparent 70%)' }} />
-                    <div className="max-w-3xl mx-auto text-center relative z-10">
-                        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium mb-8"
-                            style={{ background: 'rgba(255, 45, 85, 0.1)', color: '#FF2D55', border: '1px solid rgba(255, 45, 85, 0.2)' }}>
-                            <LucideIcons.Percent className="w-3.5 h-3.5" />
-                            Jusqu'à -70% sur vos activités favorites
-                        </div>
-                        <h1 className="text-4xl lg:text-6xl font-extrabold mb-6 leading-tight tracking-tight" style={{ color: 'var(--text-primary)' }}>
-                            Les meilleures offres<br />
-                            <span style={{ background: 'linear-gradient(135deg, #FF2D55, #FF7FA3)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                                près de chez vous
-                            </span>
-                        </h1>
-
-                           {/* Centered search input — same style as mobile */}
-                        <div className="max-w-xl mx-auto">
-                            <SearchAutocomplete
-                                placeholders={defaultPlaceholders}
-                                idPrefix="hero-search"
-                            />
-                        </div>
-                        <p className="text-[#8888a0] text-lg max-w-2xl mx-auto mt-10 leading-relaxed">
-                            Plombiers, électriciens, restaurants, espace bien-être et plus — découvrez des deals exclusifs dans les Yvelines (78).
-                        </p>
-                     
-                    </div>
-                </section>
-
-                {/* ═══════════ BON PLANS PAR VILLE ═══════════ */}
-                <section className="mb-8">
-                    <div className="flex items-center justify-between px-4 mb-3">
-                        <h2 className="text-base md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>📍 Bon plans par ville</h2>
-                        {/* <Link href={`/offers?city=${activeCity}`} className="text-sm text-[#FF2D55] font-medium">Voir tout</Link> */}
-                        <Link href={`/merchants`} className="text-sm text-[#FF2D55] font-medium">Voir tout</Link>
-                    </div>
-                    <div className="flex gap-2 overflow-x-auto px-4 pb-3 scrollbar-hide">
-                        <button onClick={() => setActiveCity('all')}
-                            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${activeCity === 'all' ? 'bg-[#FF2D55] text-white' : 'border hover:bg-[#FF2D55]/10 hover:text-[#FF2D55]'}`}
-                            style={activeCity !== 'all' ? { background: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text-secondary)' } : undefined}>
-                            Tout
-                        </button>
-                        {cities.map(city => (
-                            <button key={city.slug} onClick={() => setActiveCity(city.slug)}
-                                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${activeCity === city.slug ? 'bg-[#FF2D55] text-white' : 'border hover:bg-[#FF2D55]/10 hover:text-[#FF2D55]'}`}
-                                style={activeCity !== city.slug ? { background: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text-secondary)' } : undefined}>
-                                {city.name}
-                            </button>
-                        ))}
-                    </div>
-                    <MerchantHorizontalSection
-                        title=""
-                        href={`/offers?city=${activeCity}`}
-                        merchants={cityMerchants}
-                        categories={categories}
-                        favorites={favorites}
-                        toggleFav={toggleFav}
-                        offers={offers}
-                    />
-                </section>
-
-                
-                {/* ═══════════ CATÉGORIES POPULAIRES ═══════════ */}
-                <section className="px-4 mb-8">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-base md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Catégories populaires</h2>
-                        <Link href="/offers" className="text-sm text-[#FF2D55] font-medium">Voir tout</Link>
-                    </div>
-
-                    {/* Single horizontal scroll — all screen sizes */}
-                    <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide -mx-4 px-4">
-                        {[
-                            { name: 'Restaurants', slug: 'restaurant', icon: LucideIcons.UtensilsCrossed },
-                            { name: 'Séjours', slug: 'sejours', icon: LucideIcons.Building2 },
-                            { name: 'Bien-être', slug: 'bien-etre', icon: LucideIcons.Sparkles },
-                            { name: 'Sorties & Famille', slug: 'sorties-famille', icon: LucideIcons.PartyPopper },
-                            { name: 'Loisirs', slug: 'loisirs', icon: LucideIcons.Waves },
-                            { name: 'Sport', slug: 'sport', icon: LucideIcons.Dumbbell },
-                            { name: 'Nightlife', slug: 'nightlife', icon: LucideIcons.Zap },
-                        ].map(cat => {
-                            const IconComp = cat.icon
-                            return (
-                                <Link key={cat.slug} href={`/offers?category=${cat.slug}`}
-                                    className="shrink-0 flex flex-col items-center gap-2.5 pt-4 pb-3 px-3 rounded-2xl transition-all active:scale-95 group"
-                                    style={{
-                                        background: 'var(--surface-1)',
-                                        border: '1px solid var(--card-border)',
-                                        boxShadow: '0 4px 20px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 20px rgba(255,45,85,0.06)',
-                                        minWidth: '76px',
-                                    }}>
-                                    <IconComp className="w-6 h-6 text-[#FF2D55] transition-transform group-hover:scale-110" />
-                                    <span className="text-[10px] font-medium text-center leading-tight whitespace-nowrap transition-colors" style={{ color: 'var(--text-secondary)' }}>
-                                        {cat.name}
-                                    </span>
-                                </Link>
-                            )
-                        })}
-                    </div>
-                </section>
-
-                {/* ═══════════ NOS RECOMMANDATIONS ═══════════ */}
-                <MerchantHorizontalSection
-                    title="Nos recommandations"
-                    href="/merchants"
-                    merchants={recMerchants}
-                    categories={categories}
-                    featuredCard={popularOffers.length > 0 ? (
-                        <Link href="/offers?sort=discount" className="shrink-0 w-56 md:w-auto rounded-2xl relative overflow-hidden group active:scale-[0.98] transition-transform md:col-span-1 flex flex-col justify-end h-64 md:h-auto"
-                            style={{ background: 'var(--surface-2)' }}>
-                            <img src={popularOffers[0]?.coverImage} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                            <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/40 to-transparent" />
-                            <div className="relative z-10 p-4 flex flex-col justify-end h-full">
-                                <h3 className="text-lg font-bold text-white mb-1 leading-tight">Jusqu'à -70%</h3>
-                                <p className="text-xs text-white/70 mb-3">Promos et offres spéciales.</p>
-                                <span className="text-sm font-semibold text-[#FF2D55] flex items-center gap-1">Voir plus <ChevronRight className="w-4 h-4" /></span>
-                            </div>
-                        </Link>
-                    ) : undefined}
-                    favorites={favorites}
-                    toggleFav={toggleFav}
-                    offers={offers}
-                />
-
-                {/* ═══════════ LES PLUS POPULAIRES ═══════════ */}
-                <MerchantHorizontalSection title="Les plus populaires" href="/merchants?sort=popular" merchants={popularMerchants} categories={categories} offers={offers} />
-                 {/* ═══════════ BON PLANS PAR VILLE ═══════════ */}
-                <section className="px-4 mb-8">
-                    {/* <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-base md:text-xl font-bold text-white">📍 Bon plans par ville</h2>
-                    </div> */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        {[
-                            { name: 'Plaisir', slug: 'plaisir' },
-                            { name: 'Versailles', slug: 'versailles' },
-                            { name: 'Trappes', slug: 'trappes' },
-                            { name: 'Rambouillet', slug: 'rambouillet' },
-                        ].map(city => {
-                            const cityOffers = offers.filter(o => o.city.toLowerCase() === city.name.toLowerCase()).slice(0, 1)
-                            const bgImage = cityOffers[0]?.coverImage || popularOffers[0]?.coverImage || ''
-                            return (
-                                <Link key={city.slug} href={`/offers?city=${city.slug}`}
-                                    className="relative rounded-2xl overflow-hidden group active:scale-[0.98] transition-transform h-28 md:h-36"
-                                    style={{ background: 'var(--surface-1)', border: '1px solid var(--card-border)' }}>
-                                    {bgImage && <img src={bgImage} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 dark:opacity-60" />}
-                                    <div className="absolute inset-0 bg-linear-to-t from-black/90 to-transparent dark:from-black/80 dark:via-black/30" />
-                                    <div className="relative z-10 p-4 flex flex-col justify-end h-full">
-                                        <p className="text-xs text-[#FF2D55] font-medium mb-0.5">Bon plans à</p>
-                                        <h3 className="text-lg md:text-xl font-bold text-white">{city.name}</h3>
-                                    </div>
-                                </Link>
-                            )
-                        })}
-                    </div>
-                </section>
-                {/* ═══════════ LES MIEUX NOTÉS ═══════════ */}
-                <MerchantHorizontalSection title="Les mieux notés" href="/merchants?sort=rating" merchants={bestRatedMerchants} categories={categories} offers={offers} />
-
-                {/* ═══════════ RECOMMANDÉ POUR VOUS (Horizontal scroll on mobile) ═══════════ */}
-                {featuredOffers.length > 0 && (
-                    <section className="mb-8">
-                        <div className="flex items-center justify-between px-4 mb-4">
-                            <h2 className="text-base md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Recommandé pour vous</h2>
-                            <Link href="/offers?featured=1" className="text-sm text-[#FF2D55] font-medium">Voir tout</Link>
-                        </div>
-
-                        {/* Mobile: horizontal scroll */}
-                        <div className="flex gap-3 overflow-x-auto px-4 pb-3 scrollbar-hide md:hidden">
-                            {featuredOffers.map(offer => (
-                                <Link key={offer._id} href={`/offers/${offer.slug}`}
-                                    className="shrink-0 w-64 md:w-auto rounded-2xl overflow-hidden border active:scale-[0.98] transition-transform group"
-                                    style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                                    <div className="relative h-40 overflow-hidden">
-                                        <ImageCarousel images={[offer.coverImage, ...(offer.galleryImages || [])].filter(Boolean)} alt={offer.title} className="w-full h-full object-cover" />
-                                        <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                                        <button onClick={e => { e.preventDefault(); toggleFav(offer.slug) }}
-                                            className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center"
-                                            style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                            <Heart className={`w-4 h-4 ${favorites.has(offer.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                                        </button>
-                                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white"
-                                            style={{ background: 'rgba(255, 45, 85, 0.85)' }}>-{offer.discountPercent}%</span>
-                                    </div>
-                                    <div className="p-3.5">
-                                        <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                                        <p className="text-[11px] text-[#6a6a80] mb-2">
-                                            {getMerchantName(offer.merchantId) || categories.find(c => c._id === offer.categoryId)?.name || 'Offre'} · {offer.city}
-                                        </p>
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-baseline gap-1.5">
-                                                <span className="text-sm font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                                <span className="text-[10px] text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                                            </div>
-                                            <div className="flex items-center gap-1">
-                                                <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                                <span className="text-[11px] text-[#FF2D55] font-medium">{offer.rating ? offer.rating.toFixed(1) : '—'}</span>
-                                                <span className="text-[10px] text-[#6a6a80]">({offer.reviewCount || 0})</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </Link>
-                            ))}
-                        </div>
-
-                        {/* Desktop: grid */}
-                        <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 px-4">
-                            {featuredOffers.map(offer => (
-                                <Link key={offer._id} href={`/offers/${offer.slug}`}
-                                    className="deal-card rounded-2xl overflow-hidden border group"
-                                    style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                                    <div className="relative h-40 overflow-hidden">
-                                        <ImageCarousel images={[offer.coverImage, ...(offer.galleryImages || [])].filter(Boolean)} alt={offer.title} className="w-full h-full object-cover" />
-                                        <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                                        <button onClick={e => { e.preventDefault(); toggleFav(offer.slug) }}
-                                            className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center"
-                                            style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                            <Heart className={`w-4 h-4 ${favorites.has(offer.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                                        </button>
-                                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white"
-                                            style={{ background: 'rgba(255, 45, 85, 0.85)' }}>-{offer.discountPercent}%</span>
-                                    </div>
-                                    <div className="p-3.5">
-                                        <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                                        <p className="text-[11px] text-[#6a6a80] mb-2">
-                                            {getMerchantName(offer.merchantId) || categories.find(c => c._id === offer.categoryId)?.name || 'Offre'} · {offer.city}
-                                        </p>
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-baseline gap-1.5">
-                                                <span className="text-sm font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                                <span className="text-[10px] text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                                            </div>
-                                            <div className="flex items-center gap-1">
-                                                <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                                <span className="text-[11px] text-[#FF2D55] font-medium">{offer.rating ? offer.rating.toFixed(1) : '—'}</span>
-                                                <span className="text-[10px] text-[#6a6a80]">({offer.reviewCount || 0})</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </Link>
-                            ))}
-                        </div>
-                    </section>
-                )}
-
-                {/* ═══════════ PROMO SLIDER ═══════════ */}
-                {/* <PromoSlider /> */}
-
-                     {/* ═══════════ BANNER PROMO ═══════════ */}
-                {popularOffers.length > 0 && (
-                    <section className="px-4 mb-8">
-                        <Link href="/offers?sort=popular" className="block relative rounded-2xl overflow-hidden group active:scale-[0.98] transition-transform h-46 md:h-64"
-                            style={{ background: 'var(--surface-1)', border: '1px solid var(--card-border)' }}>
-                            <img src={popularOffers[0]?.coverImage || ''} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                            <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/50 to-transparent" />
-                            <div className="relative z-10 p-6 md:p-8 flex flex-col justify-end h-full">
-                                <h3 className="text-2xl md:text-3xl font-bold text-white mb-2 leading-tight">Découvrez nos meilleures offres</h3>
-                                <p className="text-sm text-white/70 mb-4">Les deals les plus populaires de votre région.</p>
-                                <span className="text-sm font-semibold text-[#FF2D55] flex items-center gap-1">Voir plus <ChevronRight className="w-4 h-4" /></span>
-                            </div>
-                        </Link>
-                    </section>
-                )}
-
-
-                {/* ═══════════ PAR CATÉGORIE ═══════════ */}
-                <section className="mb-8">
-                    <div className="flex items-center justify-between px-4 mb-3">
-                        <h2 className="text-base md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Par catégorie</h2>
-                        <Link href={`/offers?category=${activeCategoryTab}`} className="text-sm text-[#FF2D55] font-medium">Voir tout</Link>
-                    </div>
-                    <div className="flex gap-2 overflow-x-auto px-4 pb-3 scrollbar-hide">
-                        {categoryTabs.map(cat => (
-                            <button key={cat.slug} onClick={() => setActiveCategoryTab(cat.slug)}
-                                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${activeCategoryTab === cat.slug ? 'bg-[#FF2D55] text-white' : 'border hover:bg-[#FF2D55]/10 hover:text-[#FF2D55]'}`}
-                                style={activeCategoryTab !== cat.slug ? { background: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text-secondary)' } : undefined}>
-                                {cat.name}
-                            </button>
-                        ))}
-                    </div>
-                    <OfferGrid offers={categoryOffers} categories={categories} merchants={merchants} favorites={favorites} toggleFav={toggleFav} saveViewed={saveViewed} />
-                </section>
-                
-
-        
-
-                {/* ═══════════ PAR CATÉGORIE ═══════════ */}
-                <section className="px-4 mb-8">
-            
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {/* Meilleurs restaurants */}
-                        <Link href="/offers?category=restaurant"
-                            className="relative rounded-2xl overflow-hidden group active:scale-[0.98] transition-transform h-32 md:h-40"
-                            style={{ background: 'var(--surface-1)', border: '1px solid var(--card-border)' }}>
-                            {(() => {
-                                const restoOffers = offers.filter(o => {
-                                    const cat = categories.find(c => c._id === o.categoryId)
-                                    return cat && /restau|restaurant|cuisine|gastronomie/i.test(cat.name)
-                                })
-                                const bgImage = restoOffers[0]?.coverImage || popularOffers[0]?.coverImage || ''
-                                return bgImage ? <img src={bgImage} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 dark:opacity-50" /> : null
-                            })()}
-                            <div className="absolute inset-0 bg-linear-to-r from-rose-900/80 via-rose-800/40 to-transparent" />
-                            <div className="relative z-10 p-5 flex flex-col justify-center h-full">
-                                <LucideIcons.UtensilsCrossed className="w-8 h-8 text-[#FF2D55] mb-2" />
-                                <h3 className="text-xl font-bold text-white">Meilleurs restaurants</h3>
-                                <p className="text-sm text-white/70">Découvrez les meilleures tables</p>
-                            </div>
-                        </Link>
-
-                        {/* Beauté & Santé */}
-                        <Link href="/offers?category=beaute-sante"
-                            className="relative rounded-2xl overflow-hidden group active:scale-[0.98] transition-transform h-32 md:h-40"
-                            style={{ background: 'var(--surface-1)', border: '1px solid var(--card-border)' }}>
-                            {(() => {
-                                const beautyOffers = offers.filter(o => {
-                                    const cat = categories.find(c => c._id === o.categoryId)
-                                    return cat && /beauté|beaute|santé|sante|spa|bien-être|wellness|soin/i.test(cat.name)
-                                })
-                                const bgImage = beautyOffers[0]?.coverImage || popularOffers[0]?.coverImage || ''
-                                return bgImage ? <img src={bgImage} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 dark:opacity-50" /> : null
-                            })()}
-                            <div className="absolute inset-0 bg-linear-to-r from-violet-900/80 via-violet-800/40 to-transparent" />
-                            <div className="relative z-10 p-5 flex flex-col justify-center h-full">
-                                <LucideIcons.Sparkles className="w-8 h-8 text-violet-400 mb-2" />
-                                <h3 className="text-xl font-bold text-white">Beauté & Santé</h3>
-                                <p className="text-sm text-white/70">Spas, soins et bien-être</p>
-                            </div>
-                        </Link>
-                    </div>
-                </section>
-                
-                {/* ═══════════ TOP 10 ACTIVITÉS EN FAMILLE ═══════════ */}
-                {/* {familyActivities.length > 0 && (
-                    <section className="px-4 mb-8">
-                        <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-base md:text-xl font-bold text-white">Top 10 activités en famille</h2>
-                            <Link href="/family-activities" className="text-sm text-[#FF2D55] font-medium">Voir tout</Link>
-                        </div>
-                        <div className="flex gap-3 overflow-x-auto pb-3 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 lg:grid-cols-5 gap-3">
-                            {familyActivities.slice(0, 10).map((activity, idx) => (
-                                <Link key={activity._id} href={`/family-activities/${activity.slug}`}
-                                    className="shrink-0 w-40 md:w-auto rounded-2xl overflow-hidden border active:scale-[0.98] transition-transform"
-                                    style={{ background: '#1C1C1E', borderColor: 'rgba(255,255,255,0.06)' }}>
-                                    <div className="relative h-28 overflow-hidden">
-                                        <img src={activity.image} alt="" className="w-full h-full object-cover" />
-                                        <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                                        <div className="absolute top-2 left-2 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white"
-                                            style={{ background: 'rgba(255, 45, 85, 0.9)' }}>
-                                            {idx + 1}
-                                        </div>
-                                    </div>
-                                    <div className="p-2.5">
-                                        <h3 className="text-xs font-semibold text-white mb-1 line-clamp-1">{activity.name}</h3>
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs font-bold text-[#FF2D55]">{activity.price ? `${activity.price} €` : 'Gratuit'}</span>
-                                            <div className="flex items-center gap-0.5">
-                                                <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                                <span className="text-[10px] text-[#8888a0]">{activity.rating ? activity.rating.toFixed(1) : '—'}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </Link>
-                            ))}
-                        </div>
-                    </section>
-                )} */}
-
-                {/* ═══════════ BEAUTÉ & SANTÉ ═══════════ */}
-                <MerchantHorizontalSection title="Bon plans Beauté & santé" href="/merchants?category=beaute-sante" merchants={beautyMerchants} categories={categories} offers={offers} />
-
-                {/* ═══════════ RESTAURANTS ═══════════ */}
-                <MerchantHorizontalSection title="Bon plans Restaurants" href="/merchants?category=restaurant" merchants={restaurantMerchants} categories={categories} offers={offers} />
-
-                {/* ═══════════ TOUTES LES NOUVEAUTÉS ═══════════ */}
-                <HorizontalSection title="Toutes les nouveautés" href="/offers?sort=new" offers={newOffers} categories={categories} merchants={merchants} favorites={favorites} toggleFav={toggleFav} saveViewed={saveViewed} />
-
-                {recentOffers.length > 0 && (
-                    <HorizontalSection title="Récemment consultées" href="/offers" offers={recentOffers} categories={categories} merchants={merchants} favorites={favorites} toggleFav={toggleFav} saveViewed={saveViewed} />
-                )}
-
-                {/* ═══════════ TOUTES LES OFFRES ═══════════ */}
-                <section className="px-4 mb-8">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-base md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Toutes les offres</h2>
-                        <span className="text-xs text-[#6a6a80]">{filteredOffers.length} offre{filteredOffers.length > 1 ? 's' : ''}</span>
-                    </div>
-
-                    {/* Filters */}
-                    <div className="mb-4 space-y-2">
-                        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-                            {allCitiesFilter.map(c => (
-                                <button key={c.slug} onClick={() => setAllOffersCity(c.slug)}
-                                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${allOffersCity === c.slug ? 'bg-[#FF2D55] text-white' : 'border hover:bg-[#FF2D55]/10 hover:text-[#FF2D55]'}`}
-                                    style={allOffersCity !== c.slug ? { background: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text-secondary)' } : undefined}>
-                                    {c.name}
-                                </button>
-                            ))}
-                        </div>
-                        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-                            {allCategoriesFilter.map(c => (
-                                <button key={c._id} onClick={() => setAllOffersCategory(c._id)}
-                                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${allOffersCategory === c._id ? 'bg-violet-500 text-white' : 'border hover:bg-violet-500/10 hover:text-violet-500'}`}
-                                    style={allOffersCategory !== c._id ? { background: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text-secondary)' } : undefined}>
-                                    {c.name}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Mobile: vertical list cards */}
-                    <div className="space-y-3 md:hidden">
-                        {filteredOffers.map(offer => (
-                            <Link key={offer._id} href={`/merchants/${getMerchantSlug(offer.merchantId)}`}
-                                className="flex gap-3 rounded-2xl border p-3 active:scale-[0.98] transition-transform"
-                                style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                                <div className="w-24 h-24 rounded-xl overflow-hidden shrink-0 relative">
-                                    <img src={offer.coverImage} alt="" className="w-full h-full object-cover" />
-                                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[9px] font-bold text-white"
-                                        style={{ background: 'rgba(255, 45, 85, 0.85)' }}>-{offer.discountPercent}%</span>
-                                </div>
-                                <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                                    <div>
-                                        <p className="text-[10px] text-[#FF2D55] font-medium">{getMerchantName(offer.merchantId)}</p>
-                                        <h3 className="text-sm font-semibold line-clamp-2 mt-0.5" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-baseline gap-1.5">
-                                            <span className="text-base font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                            <span className="text-[10px] text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                                        </div>
-                                        <div className="flex items-center gap-1">
-                                            <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                            <span className="text-[11px] text-white">{offer.rating ? offer.rating.toFixed(1) : '—'}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <button onClick={e => { e.preventDefault(); toggleFav(offer.slug) }}
-                                    className="self-start p-1.5 mt-0.5">
-                                    <Heart className={`w-4 h-4 ${favorites.has(offer.slug) ? 'text-red-500 fill-red-500' : 'text-[#6a6a80]'}`} />
-                                </button>
-                            </Link>
-                        ))}
-                    </div>
-
-                    {/* Desktop: grid */}
-                    <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 gap-4">
-                        {filteredOffers.map(offer => (
-                            <Link key={offer._id} href={`/merchants/${getMerchantSlug(offer.merchantId)}`}
-                                className="deal-card rounded-2xl overflow-hidden border"
-                                style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                                <div className="relative h-44 overflow-hidden">
-                                    <img src={offer.coverImage} alt="" className="w-full h-full object-cover" />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                                    <span className="absolute top-3 left-3 discount-badge px-2.5 py-1 rounded-lg text-xs font-bold text-white">-{offer.discountPercent}%</span>
-                                    <button onClick={e => { e.preventDefault(); toggleFav(offer.slug) }}
-                                        className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-sm"
-                                        style={{ background: favorites.has(offer.slug) ? 'rgba(239, 68, 68, 0.9)' : 'rgba(0,0,0,0.4)' }}>
-                                        <Heart className={`w-4 h-4 ${favorites.has(offer.slug) ? 'text-white fill-white' : 'text-white'}`} />
-                                    </button>
-                                    <div className="absolute bottom-3 left-3 flex items-center gap-1"><MapPin className="w-3 h-3 text-white/70" /><span className="text-xs text-white/80">{offer.city}</span></div>
-                                </div>
-                                <div className="p-4">
-                                    <p className="text-[11px] text-[#FF2D55] font-medium mb-1">{getMerchantName(offer.merchantId)}</p>
-                                    <h3 className="text-sm font-semibold mb-1.5 line-clamp-2" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                                    <p className="text-xs text-[#6a6a80] mb-3 line-clamp-1">{offer.shortDescription}</p>
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-baseline gap-2">
-                                            <span className="text-lg font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                                            <span className="text-xs text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                                        </div>
-                                        {offer.rating && offer.rating > 0 && <div className="flex items-center gap-1"><Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" /><span className="text-xs text-white font-medium">{offer.rating.toFixed(1)}</span></div>}
-                                    </div>
-                                </div>
-                            </Link>
-                        ))}
-                    </div>
-
-                    {filteredOffers.length === 0 && (
-                        <div className="text-center py-16"><LucideIcons.ShoppingBag className="w-12 h-12 text-[#333] mx-auto mb-4" /><p className="text-[#6a6a80]">Aucune offre ne correspond à vos filtres</p></div>
-                    )}
-                </section>
-
-                {/* ═══════════ MARCHANDS POPULAIRES ═══════════ */}
-                {merchants.length > 0 && (
-                    <section className="px-4 mb-8">
-                        <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-base md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>🏪 Marchands populaires</h2>
-                            <Link href="/merchants" className="text-sm text-[#FF2D55] font-medium">Voir tout</Link>
-                        </div>
-
-                        {/* Mobile: horizontal scroll */}
-                        <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide md:hidden">
-                            {merchants.filter(m => m.active !== false).slice(0, 6).map(m => {
-                                const merchOffers = offers.filter(o => o.merchantId === m._id)
-                                const maxDisc = merchOffers.length > 0 ? Math.max(...merchOffers.map(o => o.discountPercent)) : 0
-                                return (
-                                <Link key={m._id} href={`/merchants/${m.slug}`}
-                                    className="shrink-0 w-64 md:w-auto rounded-2xl overflow-hidden border active:scale-[0.98] transition-transform group"
-                                    style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                                    <div className="relative h-40 overflow-hidden">
-                                        <ImageCarousel images={[m.coverImage || '', ...(m.images || []), m.logo || ''].filter(Boolean)} alt={m.name} className="w-full h-full object-cover" />
-                                        <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                                        <button onClick={e => { e.preventDefault(); toggleFav(m.slug) }}
-                                            className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center"
-                                            style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                            <Heart className={`w-4 h-4 ${favorites.has(m.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                                        </button>
-                                        {merchOffers.length > 0 && (
-                                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white flex items-center gap-1"
-                                                style={{ background: 'rgba(255, 45, 85, 0.85)' }}>
-                                                <Tag className="w-2.5 h-2.5" />{merchOffers.length} offres
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="p-3.5">
-                                        <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{m.name}</h3>
-                                        <p className="text-[11px] text-[#6a6a80] mb-2">{m.categories?.[0] || 'Marchand'} · {m.city}</p>
-                                        <div className="flex items-center justify-between">
-                                            {maxDisc > 0 && (
-                                                <span className="px-2 py-0.5 rounded-md text-xs font-bold text-white"
-                                                    style={{ background: 'linear-gradient(135deg, rgba(255,45,85,0.9), rgba(204,36,68,0.9))' }}>Jusqu'à -{maxDisc}%</span>
-                                            )}
-                                            <div className="flex items-center gap-1">
-                                                <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                                <span className="text-[11px] text-[#FF2D55] font-medium">{m.rating ? m.rating.toFixed(1) : (m.average_rating || '—')}</span>
-                                                <span className="text-[10px] text-[#6a6a80]">({m.reviewCount || m.review_count || 0})</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </Link>
-                                )
-                            })}
-                        </div>
-
-                        {/* Desktop: grid */}
-                        <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                            {merchants.filter(m => m.active !== false).slice(0, 5).map(m => {
-                                const merchOffers = offers.filter(o => o.merchantId === m._id)
-                                const maxDisc = merchOffers.length > 0 ? Math.max(...merchOffers.map(o => o.discountPercent)) : 0
-                                return (
-                                <Link key={m._id} href={`/merchants/${m.slug}`}
-                                    className="deal-card rounded-2xl overflow-hidden border group"
-                                    style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                                    <div className="relative h-40 overflow-hidden">
-                                        <ImageCarousel images={[m.coverImage || '', ...(m.images || []), m.logo || ''].filter(Boolean)} alt={m.name} className="w-full h-full object-cover" />
-                                        <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                                        <button onClick={e => { e.preventDefault(); toggleFav(m.slug) }}
-                                            className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center"
-                                            style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(4px)' }}>
-                                            <Heart className={`w-4 h-4 ${favorites.has(m.slug) ? 'text-red-500 fill-red-500' : 'text-white'}`} />
-                                        </button>
-                                        {merchOffers.length > 0 && (
-                                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold text-white flex items-center gap-1"
-                                                style={{ background: 'rgba(255, 45, 85, 0.85)' }}>
-                                                <Tag className="w-2.5 h-2.5" />{merchOffers.length} offres
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="p-3.5">
-                                        <h3 className="text-sm font-semibold mb-1 line-clamp-1" style={{ color: 'var(--text-primary)' }}>{m.name}</h3>
-                                        <p className="text-[11px] text-[#6a6a80] mb-2">{m.categories?.[0] || 'Marchand'} · {m.city}</p>
-                                        <div className="flex items-center justify-between">
-                                            {maxDisc > 0 && (
-                                                <span className="px-2 py-0.5 rounded-md text-xs font-bold text-white"
-                                                    style={{ background: 'linear-gradient(135deg, rgba(255,45,85,0.9), rgba(204,36,68,0.9))' }}>Jusqu'à -{maxDisc}%</span>
-                                            )}
-                                            <div className="flex items-center gap-1">
-                                                <Star className="w-3 h-3 text-[#FF2D55] fill-[#FF2D55]" />
-                                                <span className="text-xs text-[#FF2D55] font-medium">{m.rating ? m.rating.toFixed(1) : (m.average_rating || '—')}</span>
-                                                <span className="text-[10px] text-[#6a6a80]">({m.reviewCount || m.review_count || 0})</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </Link>
-                                )
-                            })}
-                        </div>
-                    </section>
-                )}
-
-                {/* ═══════════ FOOTER ═══════════ */}
-                {/* <Footer /> */}
-                </>
-                )}
-            </main>
-
-            {/* Notification Drawer */}
-            <NotificationDrawer open={notifOpen} onClose={() => { setNotifOpen(false); setUnreadNotifCount(0) }} />
-        </div>
+  // Total reviews for the dark social proof banner
+  const totalReviews = useMemo(() => {
+    const sum = activeMerchants.reduce(
+      (acc, m) => acc + (m.reviewCount || parseInt(m.review_count || "0") || 0),
+      0
     )
+    return sum
+  }, [activeMerchants])
+
+  const avgRating = useMemo(() => {
+    const rated = activeMerchants
+      .map((m) => m.rating || parseFloat(m.average_rating || "0"))
+      .filter((n) => n > 0)
+    if (rated.length === 0) return "—"
+    const avg = rated.reduce((a, b) => a + b, 0) / rated.length
+    return avg.toFixed(1).replace(".", ",")
+  }, [activeMerchants])
+
+  // Hero & promo images
+  const cityHeroImages = useMemo(() => {
+    if (heroCity === REGION) return [DEFAULT_HERO_IMAGE]
+    const local = activeMerchants.filter(merchant => matchesSearch([merchant.city, merchant.municipality], heroCity))
+    const ranked = [...local].sort((a, b) => Number(matchesCategory(b.categories, "restaurant")) - Number(matchesCategory(a.categories, "restaurant")) || merchantPriority(a) - merchantPriority(b))
+    return [...new Set([...ranked.flatMap(merchant => [merchant.coverImage, ...(merchant.images || []).slice(0, 2)]).filter((src): src is string => Boolean(src)), DEFAULT_HERO_IMAGE])]
+  }, [activeMerchants, heroCity])
+
+  useEffect(() => {
+    let cancelled = false
+    let pending: HTMLImageElement | undefined
+    function loadImage(index: number) {
+      if (cancelled || index >= cityHeroImages.length) return
+      const src = cityHeroImages[index]
+      pending = new window.Image()
+      pending.onload = () => { if (!cancelled) setHeroBgImage(src) }
+      pending.onerror = () => loadImage(index + 1)
+      pending.src = src
+    }
+    loadImage(0)
+    return () => {
+      cancelled = true
+      if (pending) { pending.onload = null; pending.onerror = null }
+    }
+  }, [cityHeroImages])
+  const promoImage = "/life-weekly.webp"
+  const weeklyDiscount = Math.max(0, ...offers.map((offer) => offer.discountPercent || 0))
+
+  // Filtered nearby merchants
+  const activeCityData = CITIES.find((c) => c.slug === activeCity)
+  const featuredIds = useMemo(() => new Set(offers.filter(offer => offer.featured).map(offer => offer.merchantId)), [offers])
+  const nearbyMerchants = useMemo(() => {
+    const base =
+      activeCity === "all"
+        ? [...activeMerchants]
+        : activeMerchants.filter((m) => {
+            return Boolean(activeCityData && matchesSearch([m.city, m.municipality], activeCityData.name))
+          })
+    return base.sort((a, b) => merchantPriority(a, featuredIds, a._id) - merchantPriority(b, featuredIds, b._id)).slice(0, 8)
+  }, [activeMerchants, activeCity, activeCityData, featuredIds])
+
+  const newMerchants = useMemo(() => [...activeMerchants].sort((a, b) => {
+    return Number(Boolean(b.videoUrl)) - Number(Boolean(a.videoUrl)) || (b.rating || parseFloat(b.average_rating || "0")) - (a.rating || parseFloat(a.average_rating || "0"))
+  }).slice(0, 8), [activeMerchants])
+
+  // Recommendations & popular
+  const recMerchants = useMemo(
+    () => activeMerchants.filter((m) => m.rank === 1).slice(0, 8),
+    [activeMerchants]
+  )
+  const popularMerchants = useMemo(() => {
+    const ranked = activeMerchants.filter((m) => m.rank === 2)
+    if (ranked.length >= 4) return ranked.slice(0, 8)
+    const byReviews = [...activeMerchants]
+      .filter((m) => m.rank !== 1)
+      .sort(
+        (a, b) =>
+          (parseInt(b.review_count || "0") || b.reviewCount || 0) -
+          (parseInt(a.review_count || "0") || a.reviewCount || 0)
+      )
+    return [...ranked, ...byReviews.filter((m) => !ranked.some((r) => r._id === m._id))].slice(0, 8)
+  }, [activeMerchants])
+
+  // Category tab offers
+  const activeCatTab = CATEGORY_TABS.find((t) => t.slug === activeCategoryTab) || CATEGORY_TABS[0]
+  const categoryOffers = useMemo(() => {
+    return offers
+      .filter((o) => {
+        const cat = categories.find((c) => c._id === o.categoryId)
+        const merchant = activeMerchants.find(m => m._id === o.merchantId)
+        return Boolean((cat && activeCatTab.match.test(cat.name)) || matchesCategory(merchant?.categories, activeCatTab.slug))
+      })
+      .slice(0, 8)
+  }, [offers, categories, activeCatTab, activeMerchants])
+
+  // All offers filters
+  const uniqueCities = useMemo(
+    () => Array.from(new Set(offers.map((o) => o.city).filter(Boolean))).sort(),
+    [offers]
+  )
+  const filteredOffers = useMemo(() => {
+    return offers.filter((o) => {
+      const cityMatch =
+        allOffersCity === "all" ||
+        o.city.toLowerCase().includes(allOffersCity.toLowerCase()) ||
+        allOffersCity.toLowerCase().includes(o.city.toLowerCase())
+      const catMatch = allOffersCategory === "all" || o.categoryId === allOffersCategory
+      return cityMatch && catMatch
+    })
+  }, [offers, allOffersCity, allOffersCategory])
+
+  const recentOffers = useMemo(
+    () => recentlyViewed.map((s) => offers.find((o) => o.slug === s)).filter((o): o is Offer => Boolean(o)),
+    [recentlyViewed, offers]
+  )
+
+  return (
+    <div className="min-h-screen pb-24 md:pb-0" style={{ background: "var(--surface-0)" }}>
+      {/* ═══════════ STICKY HEADER ═══════════ */}
+      <SiteHeader />
+
+      <main className="life-home max-w-7xl lg:max-w-[1440px] mx-auto lg:px-8 xl:px-10">
+        <div className="relative lg:mt-5">
+        {/* ═══════════ DARK SOCIAL-PROOF BANNER ═══════════ */}
+        <section className="relative z-20 px-1 sm:px-4 pt-0 md:pt-3 -mb-6 lg:absolute lg:right-8 lg:bottom-8 lg:mb-0 lg:p-0 lg:w-[290px] xl:w-[320px]">
+          <div className="rounded-[16px] bg-[#151515] text-white px-3 py-2.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 shadow-sm overflow-hidden min-h-[48px] lg:grid-cols-[auto_1fr] lg:rounded-[20px] lg:px-4 lg:py-3 lg:gap-x-3 lg:gap-y-3 lg:bg-black/35 lg:backdrop-blur-md lg:border lg:border-white/20">
+            <div className="min-w-0 lg:col-span-2">
+              <p className="text-[15px] sm:text-base lg:text-lg font-bold leading-none tracking-tight mb-1">Life</p>
+              <p className="text-[7.5px] sm:text-xs lg:text-[12px] text-white/85 leading-none whitespace-nowrap tracking-[-0.025em]">
+                Les meilleures adresses en Île-de-France
+              </p>
+            </div>
+
+            {/* Overlapping avatar stack */}
+            <div className="flex items-center -space-x-[5px] shrink-0" aria-hidden="true" title="Illustration de la communauté Life">
+              {[0, 1, 2, 3, 4].map((i) => (
+                    <img
+                      key={i}
+                      src={`/life-person-${i + 1}.webp`}
+                      alt=""
+                      className="size-[26px] sm:size-9 rounded-full object-cover ring-1 ring-[#151515]"
+                    />
+                  ))}
+            </div>
+
+            {/* Rating summary */}
+            <div className="flex flex-col items-end shrink-0">
+              <div className="flex items-center gap-0.5 mb-0.5">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Star key={i} className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#F5B400] fill-[#F5B400]" />
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[9px] sm:text-xs font-semibold text-white/90 whitespace-nowrap">
+                  {totalReviews > 699 ? "+699" : totalReviews} avis
+                </span>
+                <span className="px-[4px] py-[2px] rounded-full border border-white/70 text-[9px] sm:text-[11px] font-medium text-white leading-none whitespace-nowrap">
+                  {avgRating}/5
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ═══════════ ATMOSPHERIC PHOTO HERO + UNIFIED SEARCH PILL ═══════════ */}
+        <section className="md:px-4 lg:px-0">
+          <div className="relative min-h-[244px] sm:min-h-[354px] md:min-h-[404px] lg:min-h-[390px] xl:min-h-[410px] flex flex-col justify-between lg:justify-center px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 pt-12 sm:pt-14 pb-5 sm:pb-8 lg:py-9">
+            {/* The banner overlaps this photo; the photo itself fades into the page. */}
+            <div className="life-hero-photo absolute inset-0 overflow-hidden md:rounded-t-3xl lg:rounded-[28px] pointer-events-none lg:!mask-none">
+              <AnimatePresence initial={false}>
+                <motion.img key={heroBgImage} src={heroBgImage} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1, zIndex: 1 }} exit={{ opacity: 0, zIndex: 0 }} transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeInOut" }} className="absolute inset-0 h-full w-full object-cover object-center" />
+              </AnimatePresence>
+              <div className="absolute inset-0 z-[2]" style={{ background: "linear-gradient(95deg, rgba(17,18,22,0.68) 0%, rgba(17,18,22,0.38) 52%, rgba(17,18,22,0.04) 100%)" }} />
+              <div className="life-hero-bottom-blur absolute inset-x-0 bottom-0 z-[3] h-14 sm:h-20 lg:hidden" />
+            </div>
+
+            {/* Copy */}
+            <div className="relative z-10 max-w-[245px] sm:max-w-xl lg:max-w-[620px] px-2 sm:px-0">
+              <div className="relative overflow-hidden h-4 sm:h-5 mb-1.5 lg:mb-4" aria-live="polite">
+                <AnimatePresence initial={false} mode="popLayout">
+                  <motion.p key={heroCity} initial={{ opacity: 0, y: reduceMotion ? 0 : 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.25 }} className="absolute inset-x-0 text-[10px] sm:text-xs font-semibold uppercase text-white/90">{heroCity}</motion.p>
+                </AnimatePresence>
+              </div>
+              <h1 className="text-[21px] sm:text-4xl md:text-[44px] lg:text-[48px] xl:text-[54px] font-bold text-white leading-[1.08] lg:leading-[1.05] tracking-tight lg:tracking-[-0.045em]">
+                Découvrez les meilleures adresses autour de vous
+              </h1>
+              <p className="text-[12px] sm:text-base lg:text-lg text-white/90 mt-2 lg:mt-5 max-w-md lg:max-w-lg leading-snug lg:leading-relaxed">
+                Restaurants, hôtels, sorties, loisirs et bons plans.
+              </p>
+            </div>
+
+            {/* Unified floating white search pill */}
+            <form
+              onSubmit={handleHeroSearch}
+              className="relative z-10 mt-3 lg:mt-8 w-full max-w-2xl lg:max-w-[540px] xl:max-w-[620px] bg-[#faf9fb] rounded-full lg:rounded-2xl shadow-[0_7px_14px_rgba(0,0,0,0.40)] p-1 pl-3 lg:p-2 lg:pl-4 flex items-center gap-2 lg:gap-3 border border-black/5"
+            >
+              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                <button type="submit" aria-label="Rechercher" className="shrink-0 p-1 text-[#E10A2B]"><Search className="w-5 h-5" strokeWidth={2.2} /></button>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Que recherchez-vous ?"
+                  className="w-full bg-transparent text-[12px] sm:text-sm lg:text-base text-[#111216] placeholder:text-[#6B7280] outline-none py-2"
+                />
+              </div>
+
+              <div className="h-6 w-px bg-black/12 shrink-0" />
+
+              <CityPicker value={heroCity} options={[REGION, ...CITIES.map(city => city.name)]} onChange={selectHeroCity} />
+
+              <button
+                type="submit"
+                className="hidden sm:inline-flex items-center justify-center px-5 py-2.5 lg:px-6 lg:py-3.5 rounded-full lg:rounded-xl bg-[#E10A2B] hover:bg-[#C20824] text-white text-sm font-semibold transition-colors shrink-0"
+              >
+                Rechercher
+              </button>
+            </form>
+          </div>
+        </section>
+        </div>
+
+        {/* ═══════════ CATEGORY ICON TILES ROW ═══════════ */}
+        <section className="px-3 sm:px-4 pt-3 pb-3 lg:px-0 lg:pt-5 lg:pb-7">
+          <div className="grid grid-cols-6 gap-2 sm:gap-3.5 md:gap-5 lg:gap-3 max-w-4xl lg:max-w-none mx-auto">
+            {QUICK_CATEGORIES.map(({ name, href, icon: Icon }) => (
+              <Link
+                key={name}
+                href={href}
+                className="group flex flex-col items-center justify-center gap-1.5 lg:gap-2 rounded-2xl bg-[#FFF4F5] dark:bg-[#E10A2B]/15 min-h-[62px] lg:min-h-[84px] px-0.5 py-2 lg:py-3 transition-all active:scale-95 lg:hover:-translate-y-0.5 lg:hover:bg-[#FFE6EA] dark:lg:hover:bg-[#E10A2B]/25"
+              >
+                <div className="flex items-center justify-center">
+                  <Icon className={`w-6 h-6 sm:w-8 sm:h-8 text-[#E10A2B] ${name === "Loisirs" ? "-rotate-45" : ""}`} strokeWidth={1.7} />
+                </div>
+                <span
+                  className="text-[9px] sm:text-xs lg:text-sm lg:font-semibold font-medium text-center leading-tight line-clamp-1"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  {name}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* ═══════════ BONS PLANS PRÈS DE VOUS ═══════════ */}
+        <section className="px-3 sm:px-4 lg:px-0 mb-3 sm:mb-7 lg:mb-10">
+          <div className="flex items-center justify-between mb-2 lg:mb-4">
+            <h2
+              className="text-lg sm:text-2xl lg:text-[30px] font-extrabold tracking-tight"
+              style={{ color: "var(--text-primary)" }}
+            >
+              Bons plans près de vous
+            </h2>
+            <Link
+              href={activeCityData ? `/merchants?city=${encodeURIComponent(activeCityData.name)}` : "/merchants"}
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#E10A2B] hover:text-[#C20824] shrink-0"
+            >
+              Voir tout
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {/* City filter pills */}
+          <div className="flex gap-1.5 lg:gap-2 overflow-x-auto pb-2.5 lg:pb-5 scrollbar-hide -mx-3 px-3 sm:mx-0 sm:px-0">
+            <button
+              onClick={() => setActiveCity("all")}
+              className={`shrink-0 px-3 py-1.5 lg:px-4 lg:py-2 rounded-full text-[11px] sm:text-sm font-semibold transition-all ${
+                activeCity === "all"
+                  ? "bg-[#E10A2B] text-white shadow-sm"
+                  : "hover:bg-[#FFF0F2] hover:text-[#E10A2B]"
+              }`}
+              style={
+                activeCity !== "all"
+                  ? { background: "var(--surface-2)", color: "var(--text-primary)" }
+                  : undefined
+              }
+            >
+              Tout
+            </button>
+            {CITIES.map((city) => {
+              const active = activeCity === city.slug
+              return (
+                <button
+                  key={city.slug}
+                  onClick={() => setActiveCity(city.slug)}
+                  className={`shrink-0 px-3 py-1.5 lg:px-4 lg:py-2 rounded-full text-[11px] sm:text-sm font-semibold transition-all ${
+                    active
+                      ? "bg-[#E10A2B] text-white shadow-sm"
+                      : "hover:bg-[#FFF0F2] hover:text-[#E10A2B]"
+                  }`}
+                  style={
+                    !active
+                      ? { background: "var(--surface-2)", color: "var(--text-primary)" }
+                      : undefined
+                  }
+                >
+                  {city.name}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* 2-col mobile grid matching reference image, 4-col desktop */}
+          {loading ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <SkeletonCard key={i} />
+              ))}
+            </div>
+          ) : nearbyMerchants.length > 0 ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+              {nearbyMerchants.slice(0, 4).map((m, index) => (
+                <MerchantDealCard
+                  key={m._id}
+                  merchant={m}
+                  isFavorite={favorites.has(m.slug)}
+                  onToggleFav={toggleFav}
+                  maxDiscount={getMaxDiscount(m._id)}
+                  offerCount={getOfferCount(m._id)}
+                  fromPrice={getFromPrice(m._id)}
+                  className={index > 1 ? "hidden md:flex" : ""}
+                />
+              ))}
+            </div>
+          ) : (
+            <div
+              className="rounded-2xl border py-10 text-center"
+              style={{ background: "var(--surface-2)", borderColor: "var(--border)" }}
+            >
+              <p className="text-sm font-medium" style={{ color: "var(--text-secondary)" }}>
+                Aucune adresse trouvée dans cette ville pour le moment.
+              </p>
+              <button
+                onClick={() => setActiveCity("all")}
+                className="mt-2 text-xs font-bold text-[#E10A2B] hover:underline"
+              >
+                Voir toutes les villes
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* ═══════════ CRIMSON PROMO BANNER ═══════════ */}
+        <section className="px-3 sm:px-4 lg:px-0 mb-9 lg:mb-14">
+          <Link
+            href="/offers?sort=discount"
+                className="group relative flex items-center justify-between gap-2 rounded-xl sm:rounded-2xl lg:rounded-[24px] overflow-hidden px-3 sm:px-8 lg:px-10 py-3 sm:py-7 lg:py-10 lg:min-h-[230px] shadow-sm transition-transform active:scale-[0.99]"
+            style={{
+              background: "linear-gradient(110deg, #9E041B 0%, #D90429 55%, #B80620 100%)",
+            }}
+          >
+            <div className="relative z-10 w-[53%] max-w-md">
+              <h2 className="text-[16px] sm:text-2xl md:text-3xl font-extrabold text-white leading-tight">
+                Les meilleurs bons plans de la semaine
+              </h2>
+              <p className="text-[10px] sm:text-sm text-white/90 mt-1 leading-snug">
+                {weeklyDiscount > 0 ? `Jusqu’à -${weeklyDiscount} % sur une sélection d’adresses.` : "Découvrez les offres de restaurants, hôtels et activités."}
+              </p>
+              <span className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-full bg-white text-[#E10A2B] text-[10px] sm:text-sm font-bold shadow-sm transition-transform group-hover:translate-x-0.5">
+                Voir les offres
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </div>
+
+            {/* Right visual cutout */}
+            <div className="absolute inset-y-0 right-0 w-[50%] sm:w-[45%]">
+              <div className="absolute inset-0 overflow-hidden rounded-l-[55%]">
+                <img
+                  src={promoImage}
+                  alt="Offre de la semaine"
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              </div>
+            </div>
+          </Link>
+        </section>
+
+        {!loading && newMerchants.some(merchant => Boolean(merchant.videoUrl)) && <section className="px-3 sm:px-4 lg:px-0 mb-8 lg:mb-14">
+          <h2 className="text-lg sm:text-xl font-extrabold tracking-tight" style={{ color: "var(--text-primary)" }}>Nouveautés sur Life</h2>
+          <p className="mt-1 mb-4 text-xs sm:text-sm" style={{ color: "var(--text-secondary)" }}>On visite pour vous les adresses les mieux notées de l’application.</p>
+          <VideoSlider merchants={newMerchants} favorites={favorites} onToggleFav={toggleFav} />
+        </section>}
+
+        {/* ═══════════ NOS RECOMMANDATIONS ═══════════ */}
+        {!loading && recMerchants.length > 0 && (
+          <section className="px-3 sm:px-4 mb-9">
+            <div className="flex items-center justify-between mb-3.5">
+              <h2
+                className="text-lg sm:text-xl font-extrabold tracking-tight"
+                style={{ color: "var(--text-primary)" }}
+              >
+                Nos recommandations
+              </h2>
+              <Link
+                href="/merchants"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#E10A2B]"
+              >
+                Voir tout
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {recMerchants.map((m) => (
+                <MerchantDealCard
+                  key={m._id}
+                  merchant={m}
+                  isFavorite={favorites.has(m.slug)}
+                  onToggleFav={toggleFav}
+                  maxDiscount={getMaxDiscount(m._id)}
+                  offerCount={getOfferCount(m._id)}
+                  fromPrice={getFromPrice(m._id)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════ PAR CATÉGORIE ═══════════ */}
+        {!loading && offers.length > 0 && (
+          <section className="px-3 sm:px-4 mb-9">
+            <div className="flex items-center justify-between mb-3">
+              <h2
+                className="text-lg sm:text-xl font-extrabold tracking-tight"
+                style={{ color: "var(--text-primary)" }}
+              >
+                Offres par catégorie
+              </h2>
+              <Link
+                href={`/offers?category=${activeCategoryTab}`}
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#E10A2B]"
+              >
+                Voir tout
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-3.5 scrollbar-hide -mx-3 px-3 sm:mx-0 sm:px-0">
+              {CATEGORY_TABS.map((tab) => {
+                const active = activeCategoryTab === tab.slug
+                return (
+                  <button
+                    key={tab.slug}
+                    onClick={() => setActiveCategoryTab(tab.slug)}
+                    className={`shrink-0 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all ${
+                      active
+                        ? "bg-[#E10A2B] text-white shadow-sm"
+                        : "hover:bg-[#FFF0F2] hover:text-[#E10A2B]"
+                    }`}
+                    style={
+                      !active
+                        ? { background: "var(--surface-2)", color: "var(--text-primary)" }
+                        : undefined
+                    }
+                  >
+                    {tab.name}
+                  </button>
+                )
+              })}
+            </div>
+            {categoryOffers.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {categoryOffers.map((o) => (
+                  <OfferDealCard
+                    key={o._id}
+                    offer={o}
+                    categoryName={getCategoryName(o.categoryId)}
+                    merchantName={getMerchantName(o.merchantId)}
+                    isFavorite={favorites.has(o.slug)}
+                    onToggleFav={toggleFav}
+                    onClick={() => saveViewed(o.slug)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm py-6 text-center" style={{ color: "var(--text-secondary)" }}>
+                Aucune offre dans cette catégorie pour le moment.
+              </p>
+            )}
+          </section>
+        )}
+
+        {/* ═══════════ EXPLORER PAR VILLE ═══════════ */}
+        {!loading && (
+          <section className="px-3 sm:px-4 mb-9">
+            <h2
+              className="text-lg sm:text-xl font-extrabold tracking-tight mb-3.5"
+              style={{ color: "var(--text-primary)" }}
+            >
+              Explorer par ville
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+              {CITIES.slice(0, 4).map((city) => {
+                const matchOffer = offers.find(
+                  (o) => o.city.toLowerCase() === city.name.toLowerCase()
+                )
+                const matchMerch = activeMerchants.find(
+                  (m) => (m.city || "").toLowerCase() === city.name.toLowerCase()
+                )
+                const bg = matchOffer?.coverImage || matchMerch?.coverImage || DEFAULT_HERO_IMAGE
+                return (
+                  <Link
+                    key={city.slug}
+                    href={`/offers?city=${encodeURIComponent(city.name)}`}
+                    className="group relative h-28 sm:h-36 rounded-2xl overflow-hidden shadow-sm active:scale-[0.98] transition-transform"
+                  >
+                    <img
+                      src={bg}
+                      alt={city.name}
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                    <div className="relative z-10 h-full p-4 flex flex-col justify-end">
+                      <span className="text-[10.5px] font-semibold text-[#FF8A9E]">
+                        Bons plans à
+                      </span>
+                      <h3 className="text-base sm:text-xl font-extrabold text-white leading-tight">
+                        {city.name}
+                      </h3>
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════ LES PLUS POPULAIRES ═══════════ */}
+        {!loading && popularMerchants.length > 0 && (
+          <section className="px-3 sm:px-4 mb-9">
+            <div className="flex items-center justify-between mb-3.5">
+              <h2
+                className="text-lg sm:text-xl font-extrabold tracking-tight"
+                style={{ color: "var(--text-primary)" }}
+              >
+                Les plus populaires
+              </h2>
+              <Link
+                href="/merchants?sort=popular"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#E10A2B]"
+              >
+                Voir tout
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {popularMerchants.map((m) => (
+                <MerchantDealCard
+                  key={m._id}
+                  merchant={m}
+                  isFavorite={favorites.has(m.slug)}
+                  onToggleFav={toggleFav}
+                  maxDiscount={getMaxDiscount(m._id)}
+                  offerCount={getOfferCount(m._id)}
+                  fromPrice={getFromPrice(m._id)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════ RÉCEMMENT CONSULTÉES ═══════════ */}
+        {!loading && recentOffers.length > 0 && (
+          <section className="px-3 sm:px-4 mb-9">
+            <h2
+              className="text-lg sm:text-xl font-extrabold tracking-tight mb-3.5"
+              style={{ color: "var(--text-primary)" }}
+            >
+              Récemment consultées
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {recentOffers.slice(0, 4).map((o) => (
+                <OfferDealCard
+                  key={o._id}
+                  offer={o}
+                  categoryName={getCategoryName(o.categoryId)}
+                  merchantName={getMerchantName(o.merchantId)}
+                  isFavorite={favorites.has(o.slug)}
+                  onToggleFav={toggleFav}
+                  onClick={() => saveViewed(o.slug)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════ TOUTES LES OFFRES ═══════════ */}
+        {!loading && offers.length > 0 && (
+          <section className="px-3 sm:px-4 mb-6">
+            <div className="flex items-center justify-between mb-3">
+              <h2
+                className="text-lg sm:text-xl font-extrabold tracking-tight"
+                style={{ color: "var(--text-primary)" }}
+              >
+                Toutes les offres
+              </h2>
+              <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                {filteredOffers.length} offre{filteredOffers.length > 1 ? "s" : ""}
+              </span>
+            </div>
+
+            <div className="space-y-2 mb-4">
+              <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-3 px-3 sm:mx-0 sm:px-0">
+                <button
+                  onClick={() => setAllOffersCity("all")}
+                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    allOffersCity === "all" ? "bg-[#E10A2B] text-white" : ""
+                  }`}
+                  style={
+                    allOffersCity !== "all"
+                      ? { background: "var(--surface-2)", color: "var(--text-primary)" }
+                      : undefined
+                  }
+                >
+                  Toutes les villes
+                </button>
+                {uniqueCities.map((c) => {
+                  const active = allOffersCity === c.toLowerCase()
+                  return (
+                    <button
+                      key={c}
+                      onClick={() => setAllOffersCity(c.toLowerCase())}
+                      className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                        active ? "bg-[#E10A2B] text-white" : ""
+                      }`}
+                      style={
+                        !active
+                          ? { background: "var(--surface-2)", color: "var(--text-primary)" }
+                          : undefined
+                      }
+                    >
+                      {c}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-3 px-3 sm:mx-0 sm:px-0">
+                <button
+                  onClick={() => setAllOffersCategory("all")}
+                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    allOffersCategory === "all" ? "bg-[#111216] text-white" : ""
+                  }`}
+                  style={
+                    allOffersCategory !== "all"
+                      ? { background: "#FFF0F2", color: "#E10A2B" }
+                      : undefined
+                  }
+                >
+                  Toutes catégories
+                </button>
+                {categories.map((c) => {
+                  const active = allOffersCategory === c._id
+                  return (
+                    <button
+                      key={c._id}
+                      onClick={() => setAllOffersCategory(c._id)}
+                      className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                        active ? "bg-[#111216] text-white" : ""
+                      }`}
+                      style={
+                        !active
+                          ? { background: "#FFF0F2", color: "#E10A2B" }
+                          : undefined
+                      }
+                    >
+                      {c.name}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {filteredOffers.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {filteredOffers.map((o) => (
+                  <OfferDealCard
+                    key={o._id}
+                    offer={o}
+                    categoryName={getCategoryName(o.categoryId)}
+                    merchantName={getMerchantName(o.merchantId)}
+                    isFavorite={favorites.has(o.slug)}
+                    onToggleFav={toggleFav}
+                    onClick={() => saveViewed(o.slug)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div
+                className="rounded-2xl border py-14 text-center"
+                style={{ background: "var(--surface-2)", borderColor: "var(--border)" }}
+              >
+                <ShoppingBag className="w-10 h-10 mx-auto mb-3 text-[#E10A2B]/50" />
+                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                  Aucune offre ne correspond à vos filtres
+                </p>
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  )
 }

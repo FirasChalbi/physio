@@ -445,13 +445,13 @@ export default function MapComponent({ focusLocation }: { focusLocation?: { lat:
   )
 
   return (
-    <div className="relative w-full h-full" style={{ background: "#0a0a0f" }}>
+    <div className="relative w-full h-full" style={{ background: "var(--surface-0)" }}>
 
       {/* ── Search bar overlay ── */}
       <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] w-[calc(100%-2rem)] max-w-sm">
-        <div className="flex items-center gap-2 px-4 py-3 rounded-2xl"
-          style={{ background: "rgba(14,14,22,0.95)", backdropFilter: "blur(16px)", border: "1px solid rgba(255,255,255,0.08)", boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
-          <svg className="w-4 h-4 text-[#6a6a80] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="flex items-center gap-2 px-4 py-3 rounded-full"
+          style={{ background: "var(--header-bg)", backdropFilter: "blur(16px)", border: "1px solid var(--border)", boxShadow: "var(--card-shadow)" }}>
+          <svg className="w-4 h-4 text-[#E10A2B] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
@@ -459,7 +459,7 @@ export default function MapComponent({ focusLocation }: { focusLocation?: { lat:
             placeholder="Rechercher un marchand..."
             value={searchQ}
             onChange={e => setSearchQ(e.target.value)}
-            className="bg-transparent text-sm text-white placeholder-[#6a6a80] outline-none w-full"
+            className="bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none w-full"
           />
           {searchQ && (
             <button onClick={() => setSearchQ("")} className="text-[#6a6a80] hover:text-white">
@@ -478,12 +478,12 @@ export default function MapComponent({ focusLocation }: { focusLocation?: { lat:
           onClick={() => setPanelOpen(p => !p)}
           className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg transition-all"
           style={{
-            background: panelOpen ? "linear-gradient(135deg,#FF2D55,#CC2444)" : "rgba(14,14,22,0.95)",
-            border: "1px solid rgba(255,255,255,0.08)",
+            background: panelOpen ? "#E10A2B" : "var(--card)",
+            border: "1px solid var(--border)",
           }}
           title="Filtres"
         >
-          <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className={`w-5 h-5 ${panelOpen ? "text-white" : "text-[var(--text-primary)]"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
           </svg>
         </button>
@@ -493,7 +493,7 @@ export default function MapComponent({ focusLocation }: { focusLocation?: { lat:
           onClick={locate}
           disabled={isLocating}
           className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg transition-all"
-          style={{ background: "rgba(14,14,22,0.95)", border: "1px solid rgba(255,255,255,0.08)" }}
+          style={{ background: "var(--card)", border: "1px solid var(--border)" }}
           title="Ma position"
         >
           {isLocating ? (
@@ -510,8 +510,8 @@ export default function MapComponent({ focusLocation }: { focusLocation?: { lat:
           onClick={() => setManualMode(m => !m)}
           className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg transition-all"
           style={{
-            background: manualMode ? "rgba(6,182,212,0.2)" : "rgba(14,14,22,0.95)",
-            border: `1px solid ${manualMode ? "rgba(6,182,212,0.4)" : "rgba(255,255,255,0.08)"}`,
+            background: manualMode ? "rgba(6,182,212,0.2)" : "var(--card)",
+            border: `1px solid ${manualMode ? "rgba(6,182,212,0.4)" : "var(--border)"}`,
           }}
           title="Cliquer sur la carte"
         >
@@ -606,9 +606,9 @@ export default function MapComponent({ focusLocation }: { focusLocation?: { lat:
       {/* ── Count badge ── */}
       <div
         className="absolute bottom-6 left-4 z-[1000] px-3 py-2 rounded-xl text-xs font-medium"
-        style={{ background: "rgba(14,14,22,0.95)", backdropFilter: "blur(16px)", border: "1px solid rgba(255,255,255,0.08)", color: "#a0a0b8" }}
+        style={{ background: "var(--header-bg)", backdropFilter: "blur(16px)", border: "1px solid var(--border)", color: "var(--text-secondary)" }}
       >
-        <span className="text-white font-bold text-sm">{filtered.length}</span> marchand{filtered.length !== 1 ? "s" : ""}
+        <span className="text-[var(--text-primary)] font-bold text-sm">{filtered.length}</span> marchand{filtered.length !== 1 ? "s" : ""}
         {(selCategory || selMunicipality || searchQ) && (
           <span className="text-[#FF2D55] ml-1">· filtré{filtered.length !== 1 ? "s" : ""}</span>
         )}
@@ -1076,9 +1076,9 @@ export default function MapComponent({ focusLocation }: { focusLocation?: { lat:
       {/* ── Dark popup CSS override ── */}
       <style>{`
         .leaflet-container {
-          background: #0a0a0f;
+          background: var(--surface-0);
         }
-        .map-tiles-dark {
+        .dark .map-tiles-dark {
           filter: grayscale(0.25) invert(1) hue-rotate(180deg) brightness(0.72) contrast(0.9);
         }
         .leaflet-popup-content-wrapper {
@@ -1103,14 +1103,14 @@ export default function MapComponent({ focusLocation }: { focusLocation?: { lat:
         }
         .leaflet-popup-close-button:hover { color: #fff !important; }
         .leaflet-control-zoom a {
-          background: rgba(14,14,22,0.95) !important;
-          color: #FF2D55 !important;
-          border-color: rgba(255,255,255,0.08) !important;
+          background: var(--card) !important;
+          color: #E10A2B !important;
+          border-color: var(--border) !important;
         }
         .leaflet-control-zoom a:hover { background: rgba(255,45,85,0.1) !important; }
         .leaflet-control-attribution {
-          background: rgba(10,10,15,0.7) !important;
-          color: #4a4a5a !important;
+          background: var(--header-bg) !important;
+          color: var(--text-secondary) !important;
           font-size: 10px !important;
         }
         .leaflet-control-attribution a { color: #FF2D55 !important; }

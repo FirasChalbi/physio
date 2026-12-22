@@ -1,15 +1,18 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowLeft, Tag } from "lucide-react"
-import Logo from "@/components/Logo"
+import { ArrowRight } from "lucide-react"
+import CategoryIcon from "@/components/CategoryIcon"
+import SiteHeader from "@/components/SiteHeader"
+import Footer from "@/components/Footer"
 import connectDB from "@/lib/mongodb"
 import { getCategoryModel } from "@/lib/models/Category"
+import { restaurantFirst } from "@/lib/category-match"
 
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "Catégories — LifeDeal",
-  description: "Découvrez toutes les catégories d'offres locales sur LifeDeal.",
+  title: "Catégories — Life",
+  description: "Découvrez toutes les catégories d'adresses et de bons plans sur Life.",
   alternates: { canonical: "https://life-app.fr/categories" },
 }
 
@@ -21,35 +24,55 @@ export default async function CategoriesPage() {
     .lean()
 
   return (
-    <main className="min-h-screen" style={{ background: "var(--surface-0)" }}>
-      <nav className="sticky top-0 z-50 border-b" style={{ background: "var(--header-bg)", borderColor: "var(--border)" }}>
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4">
-          <Logo size="lg" />
-          <div className="flex-1" />
-          <Link href="/" className="text-sm text-[#8888a0] hover:text-white flex items-center gap-1">
-            <ArrowLeft className="w-4 h-4" /> Accueil
-          </Link>
-        </div>
-      </nav>
+    <div className="min-h-screen pb-24 md:pb-0 flex flex-col" style={{ background: "var(--surface-0)" }}>
+      <SiteHeader title="Catégories" showBack />
 
-      <div className="max-w-7xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>Catégories</h1>
-        <p className="text-[#8888a0] mb-8">Explorez les offres locales par catégorie.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {categories.map((category) => (
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-4 py-7">
+        <div className="mb-7">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#E10A2B] mb-1">
+            Explorer
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: "var(--text-primary)" }}>
+            Toutes les catégories
+          </h1>
+          <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+            Trouvez les meilleures adresses en Île-de-France par univers.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          {restaurantFirst(categories).map((category) => (
             <Link
               key={category.slug}
               href={`/categories/${encodeURIComponent(category.slug)}`}
-              className="rounded-2xl border p-5 transition-colors hover:border-[#FF2D55]"
-              style={{ background: "var(--surface-1)", borderColor: "var(--card-border)" }}
+              className="group rounded-2xl border p-5 transition-all hover:-translate-y-0.5 hover:border-[#E10A2B]/35 hover:shadow-md flex flex-col"
+              style={{
+                background: "var(--card)",
+                borderColor: "var(--card-border)",
+                boxShadow: "var(--card-shadow)",
+              }}
             >
-              <Tag className="w-6 h-6 text-[#FF2D55] mb-4" />
-              <h2 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>{category.name}</h2>
-              {category.description && <p className="text-sm text-[#8888a0] mt-2">{category.description}</p>}
+              <div className="w-12 h-12 rounded-2xl bg-[#FFF0F2] flex items-center justify-center mb-4 transition-colors group-hover:bg-[#FFE1E6]">
+                <CategoryIcon label={category.name} />
+              </div>
+              <h2 className="text-base font-bold leading-snug" style={{ color: "var(--text-primary)" }}>
+                {category.name}
+              </h2>
+              {category.description && (
+                <p className="text-xs mt-1.5 line-clamp-2 flex-1" style={{ color: "var(--text-secondary)" }}>
+                  {category.description}
+                </p>
+              )}
+              <span className="inline-flex items-center gap-1 mt-4 text-xs font-bold text-[#E10A2B]">
+                Découvrir
+                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </Link>
           ))}
         </div>
-      </div>
-    </main>
+      </main>
+
+      <Footer />
+    </div>
   )
 }

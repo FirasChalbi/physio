@@ -13,6 +13,7 @@ import {
 import ReservationModal from "@/components/ReservationModal"
 import EmailContact from "@/components/EmailContact"
 import MenuServiceDrawer from "@/components/MenuServiceDrawer"
+import { OfferDealCard } from "@/components/LifeCards"
 
 /* ─── Types ──────────────────────────────────────────── */
 export type MerchantReview = {
@@ -49,7 +50,7 @@ export type Merchant = {
 export type Offer = {
   _id: string; title: string; slug: string; shortDescription: string
   coverImage: string; originalPrice: number; dealPrice: number
-  discountPercent: number; rating?: number; city: string; merchantId: string
+  discountPercent: number; rating?: number; city: string; merchantId: string; categoryId: string
 }
 
 interface Props {
@@ -237,9 +238,10 @@ export default function MerchantClient({ merchant, offers }: Props) {
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
-  const toggleFav = (id: string) => {
+  const toggleFav = (slug: string) => {
     const favs: string[] = JSON.parse(localStorage.getItem("life_favorites") || "[]")
-    const updated = favs.includes(id) ? favs.filter(f => f !== id) : [...favs, id]
+    const id = slug === merchant.slug ? merchant._id : offers.find(offer => offer.slug === slug)?._id
+    const updated = favs.includes(slug) || (id && favs.includes(id)) ? favs.filter(f => f !== slug && f !== id) : [...favs, slug]
     localStorage.setItem("life_favorites", JSON.stringify(updated))
     setFavorites(new Set(updated))
   }
@@ -326,10 +328,10 @@ export default function MerchantClient({ merchant, offers }: Props) {
           </button>
           <div className="flex gap-2">
             <button
-              onClick={() => toggleFav(merchant._id)}
+              onClick={() => toggleFav(merchant.slug)}
               className="w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md"
               style={{ background: "rgba(0,0,0,0.4)" }}>
-              <Heart className={`w-4 h-4 ${favorites.has(merchant._id) ? "text-red-500 fill-red-500" : "text-white"}`} />
+              <Heart className={`w-4 h-4 ${favorites.has(merchant.slug) || favorites.has(merchant._id) ? "text-red-500 fill-red-500" : "text-white"}`} />
             </button>
             <button
               onClick={() => navigator.share?.({ title: merchant.name, url: window.location.href })}
@@ -778,62 +780,9 @@ export default function MerchantClient({ merchant, offers }: Props) {
                   <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>Offres</h3>
                   <span className="text-[10px] text-[#6a6a80]">({offers.length})</span>
                 </div>
-                {/* Mobile — horizontal scroll */}
-                <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide md:hidden">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                   {offers.map(offer => (
-                    <Link key={offer._id} href={`/offers/${offer.slug}`}
-                      className="shrink-0 w-48 rounded-2xl overflow-hidden border block transition-all hover:border-[#FF2D55]/20"
-                      style={{ background: "var(--surface-1)", borderColor: "var(--card-border)" }}>
-                      <div className="relative h-32 overflow-hidden">
-                        <img src={offer.coverImage} alt="" className="w-full h-full object-cover" />
-                        <span className="absolute top-2 left-2 discount-badge px-2 py-0.5 rounded-lg text-[10px] font-bold text-white">
-                          -{offer.discountPercent}%
-                        </span>
-                        <button onClick={e => { e.preventDefault(); toggleFav(offer._id) }}
-                          className="absolute top-2 right-2 w-7 h-7 rounded-full flex items-center justify-center backdrop-blur-sm"
-                          style={{ background: favorites.has(offer._id) ? "rgba(239,68,68,0.9)" : "rgba(0,0,0,0.4)" }}>
-                          <Heart className={`w-3.5 h-3.5 ${favorites.has(offer._id) ? "text-white fill-white" : "text-white"}`} />
-                        </button>
-                      </div>
-                      <div className="p-3">
-                        <h3 className="text-xs font-semibold mb-1 line-clamp-2" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-sm font-bold text-[#FF2D55]">{offer.dealPrice} €</span>
-                          <span className="text-[10px] text-[#6a6a80] line-through">{offer.originalPrice} €</span>
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-                {/* Desktop — grid with price overlay */}
-                <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {offers.map(offer => (
-                    <Link key={offer._id} href={`/offers/${offer.slug}`}
-                      className="group rounded-2xl overflow-hidden border block transition-all hover:border-[#FF2D55]/20 hover:shadow-lg hover:shadow-emerald-500/5"
-                      style={{ background: "var(--surface-1)", borderColor: "var(--card-border)" }}>
-                      <div className="relative h-44 overflow-hidden">
-                        <img src={offer.coverImage} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                        <span className="absolute top-3 left-3 discount-badge px-2.5 py-1 rounded-lg text-[11px] font-bold text-white">
-                          -{offer.discountPercent}%
-                        </span>
-                        <button onClick={e => { e.preventDefault(); toggleFav(offer._id) }}
-                          className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors"
-                          style={{ background: favorites.has(offer._id) ? "rgba(239,68,68,0.9)" : "rgba(0,0,0,0.4)" }}>
-                          <Heart className={`w-4 h-4 ${favorites.has(offer._id) ? "text-white fill-white" : "text-white"}`} />
-                        </button>
-                        <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-lg font-bold text-white">{offer.dealPrice} €</span>
-                            <span className="text-xs text-white/50 line-through">{offer.originalPrice} €</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="p-4">
-                        <h3 className="text-sm font-semibold mb-1 line-clamp-2 group-hover:text-[#FF4D7A] transition-colors" style={{ color: 'var(--text-primary)' }}>{offer.title}</h3>
-                        <p className="text-xs text-[#6a6a80] line-clamp-1">{offer.shortDescription}</p>
-                      </div>
-                    </Link>
+                    <OfferDealCard key={offer._id} offer={offer} categoryName={merchant.categories?.[0]} merchantName={merchant.name} isFavorite={favorites.has(offer.slug) || favorites.has(offer._id)} onToggleFav={toggleFav} />
                   ))}
                 </div>
               </div>

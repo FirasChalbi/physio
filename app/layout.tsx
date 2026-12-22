@@ -3,7 +3,6 @@ import { Inter, Fredoka } from "next/font/google";
 import Script from "next/script";
 import { Providers } from "./providers";
 import BottomNav from "@/components/BottomNav";
-import AppInstallBanner from "@/components/AppInstallBanner";
 import "./globals.css";
 
 const inter = Inter({
@@ -67,7 +66,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         </noscript>
 
         <Providers>
-          <AppInstallBanner />
           {children}
           <BottomNav />
         </Providers>

@@ -1,257 +1,184 @@
-// app/search/page.tsx — Full search results page
+// app/search/page.tsx — Full search results page matching the Life design
 "use client"
 
 import { useEffect, useState, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
-import {
-  Search, MapPin, Star, BadgeCheck, Store, Tag, ArrowLeft, ChevronRight
-} from "lucide-react"
+import { Search, ArrowRight } from "lucide-react"
+import SiteHeader from "@/components/SiteHeader"
+import Footer from "@/components/Footer"
 import SearchAutocomplete from "@/components/SearchAutocomplete"
-import ImageCarousel from "@/components/ImageCarousel"
-import Logo from "@/components/Logo"
-
-type MerchantResult = {
-  _id: string
-  name: string
-  slug: string
-  logo?: string
-  coverImage?: string
-  city?: string
-  categories?: string[]
-  rating?: number
-  average_rating?: string
-  reviewCount?: number
-  review_count?: string
-  verified?: boolean
-  images?: string[]
-}
+import { MerchantDealCard, OfferDealCard, type MerchantCardData, type OfferCardData } from "@/components/LifeCards"
+import { matchesSearch, matchesSearchCategory, merchantPriority } from "@/lib/category-match"
 
 function SearchContent() {
   const searchParams = useSearchParams()
   const q = searchParams.get("q") || ""
-  const [merchants, setMerchants] = useState<MerchantResult[]>([])
+  const [merchants, setMerchants] = useState<MerchantCardData[]>([])
+  const [offers, setOffers] = useState<OfferCardData[]>([])
+  const [allMerchants, setAllMerchants] = useState<MerchantCardData[]>([])
+  const [categories, setCategories] = useState<{ _id: string; name: string }[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [favorites, setFavorites] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    const favs: string[] = JSON.parse(localStorage.getItem("life_favorites") || "[]")
+    setFavorites(new Set(favs))
+  }, [])
 
   useEffect(() => {
     if (!q.trim()) {
       setMerchants([])
+      setOffers([])
       setTotal(0)
       setLoading(false)
       return
     }
     setLoading(true)
-    fetch(`/api/search?q=${encodeURIComponent(q)}&limit=50&mode=full`)
-      .then(r => r.json())
-      .then(data => {
-        setMerchants(data.merchants || [])
-        setTotal(data.total || 0)
+    let cancelled = false
+    Promise.all([fetch("/api/merchants").then(r => r.json()), fetch("/api/offers?status=active").then(r => r.json()), fetch("/api/categories").then(r => r.json())])
+      .then(([merchantData, offerData, categoryData]) => {
+        if (cancelled) return
+        const all: MerchantCardData[] = Array.isArray(merchantData) ? merchantData.filter(m => m.active !== false) : []
+        const allOffers: (OfferCardData & { featured?: boolean })[] = Array.isArray(offerData) ? offerData : []
+        const cats: { _id: string; name: string }[] = Array.isArray(categoryData) ? categoryData : []
+        const featured = new Set(allOffers.filter(o => o.featured).map(o => o.merchantId))
+        const merchantMatches = all.filter(m => matchesSearch([m.name, m.city, m.municipality, ...(m.categories || [])], q) || matchesSearchCategory(m.categories, q)).sort((a, b) => merchantPriority(a, featured, a._id) - merchantPriority(b, featured, b._id))
+        const offerMatches = allOffers.filter(o => {
+          const merchant = all.find(m => m._id === o.merchantId)
+          const cat = cats.find(c => c._id === o.categoryId)
+          return matchesSearch([o.title, o.shortDescription, o.city, merchant?.name, cat?.name, ...(merchant?.categories || [])], q) || matchesSearchCategory([cat?.name || "", ...(merchant?.categories || [])], q)
+        }).sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
+        setAllMerchants(all)
+        setCategories(cats)
+        setMerchants(merchantMatches)
+        setOffers(offerMatches)
+        setTotal(merchantMatches.length + offerMatches.length)
       })
       .catch(() => {
+        if (cancelled) return
         setMerchants([])
+        setOffers([])
         setTotal(0)
       })
-      .finally(() => setLoading(false))
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [q])
 
-  const getMerchantImage = (m: MerchantResult) =>
-    m.coverImage || m.logo || m.images?.[0] || null
-
-  const getRating = (m: MerchantResult) => {
-    if (m.rating) return m.rating.toFixed(1)
-    if (m.average_rating) return m.average_rating
-    return null
+  const toggleFav = (slug: string) => {
+    const favs: string[] = JSON.parse(localStorage.getItem("life_favorites") || "[]")
+    const updated = favs.includes(slug) ? favs.filter((f) => f !== slug) : [...favs, slug]
+    localStorage.setItem("life_favorites", JSON.stringify(updated))
+    setFavorites(new Set(updated))
   }
 
-  const getReviewCount = (m: MerchantResult) =>
-    m.reviewCount || parseInt(m.review_count || '0') || 0
-
   return (
-    <div className="min-h-screen pb-24 md:pb-8" style={{ background: 'var(--surface-0)' }}>
-      {/* ─── Header ─── */}
-      <header className="sticky top-0 z-50 px-4 pt-4 pb-3"
-        style={{ background: 'var(--header-bg)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)' }}>
-        <div className="max-w-5xl mx-auto">
-          {/* Top row: back + logo */}
-          <div className="flex items-center gap-3 mb-3">
-            <Link href="/" className="p-2 -ml-2 rounded-xl hover:bg-white/5 transition-colors">
-              <ArrowLeft className="w-5 h-5 text-[#8888a0]" />
-            </Link>
-            <Logo size="md" />
-          </div>
-          {/* Search bar */}
-          <SearchAutocomplete idPrefix="search-page" variant="default" />
+    <div className="min-h-screen pb-24 md:pb-0 flex flex-col" style={{ background: "var(--surface-0)" }}>
+      <SiteHeader title="Recherche" showBack />
+
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-4 py-6">
+        <div className="max-w-2xl mb-6">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#E10A2B] mb-1">
+            Recherche
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-4" style={{ color: "var(--text-primary)" }}>
+            {q ? `Résultats pour « ${q} »` : "Trouver une adresse"}
+          </h1>
+          <SearchAutocomplete
+            key={q}
+            initialQuery={q}
+            idPrefix="search-page"
+            variant="default"
+            placeholders={["un restaurant", "un spa", "un hôtel", "un café", "un loisir"]}
+          />
+          {q && !loading && (
+            <p className="text-xs sm:text-sm mt-3" style={{ color: "var(--text-secondary)" }}>
+              {total} résultat{total !== 1 ? "s" : ""} trouvé{total !== 1 ? "s" : ""}
+            </p>
+          )}
         </div>
-      </header>
 
-      {/* ─── Results ─── */}
-      <main className="max-w-5xl mx-auto px-4 pt-6">
-        {q && !loading && (
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h1 className="text-lg md:text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
-                Résultats pour « <span className="text-[#FF2D55]">{q}</span> »
-              </h1>
-              <p className="text-sm text-[#6a6a80] mt-1">
-                {total} marchand{total !== 1 ? 's' : ''} trouvé{total !== 1 ? 's' : ''}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Loading state */}
         {loading && (
-          <div className="space-y-4">
-            <div className="h-8 w-64 rounded-lg animate-pulse" style={{ background: 'var(--surface-2)' }} />
-            <div className="h-4 w-32 rounded-lg animate-pulse" style={{ background: 'var(--surface-2)' }} />
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="rounded-2xl overflow-hidden border"
-                  style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}>
-                  <div className="h-44 rounded-lg animate-pulse" style={{ background: 'var(--surface-2)' }} />
-                  <div className="p-4 space-y-3">
-                    <div className="h-4 w-3/4 rounded-lg animate-pulse" style={{ background: 'var(--surface-2)' }} />
-                    <div className="h-3 w-1/2 rounded-lg animate-pulse" style={{ background: 'var(--surface-2)' }} />
-                    <div className="flex justify-between">
-                      <div className="h-3 w-20 rounded-lg animate-pulse" style={{ background: 'var(--surface-2)' }} />
-                      <div className="h-3 w-12 rounded-lg animate-pulse" style={{ background: 'var(--surface-2)' }} />
-                    </div>
-                  </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div
+                key={i}
+                className="rounded-2xl overflow-hidden border animate-pulse"
+                style={{ background: "var(--card)", borderColor: "var(--card-border)" }}
+              >
+                <div className="aspect-[4/3]" style={{ background: "var(--surface-2)" }} />
+                <div className="p-3 space-y-2">
+                  <div className="h-3.5 w-3/4 rounded" style={{ background: "var(--surface-2)" }} />
+                  <div className="h-3 w-1/2 rounded" style={{ background: "var(--surface-2)" }} />
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* Empty query */}
-        {!q && !loading && (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6"
-              style={{ background: 'rgba(255, 45, 85, 0.1)' }}>
-              <Search className="w-8 h-8 text-[#FF2D55]" />
-            </div>
-            <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>Rechercher un marchand</h2>
-            <p className="text-sm text-[#6a6a80] max-w-sm">
-              Tapez le nom d'un restaurant, salon de beauté, artisan ou tout autre commerce dans les Yvelines.
-            </p>
-          </div>
+        {!loading && merchants.length > 0 && (<section className="mb-6"><h2 className="font-bold text-base mb-3">Adresses ({merchants.length})</h2>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {merchants.map((m) => (
+              <MerchantDealCard
+                key={m._id}
+                merchant={m}
+                isFavorite={favorites.has(m.slug)}
+                onToggleFav={toggleFav}
+              />
+            ))}
+          </div></section>
         )}
 
-        {/* No results */}
-        {q && !loading && merchants.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6"
-              style={{ background: 'rgba(255,255,255,0.04)' }}>
-              <Store className="w-8 h-8 text-[#6a6a80]" />
+        {!loading && offers.length > 0 && <section><h2 className="font-bold text-base mb-3">Bons plans ({offers.length})</h2><div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">{offers.map(offer => <OfferDealCard key={offer._id} offer={offer} merchantName={allMerchants.find(m => m._id === offer.merchantId)?.name} categoryName={categories.find(c => c._id === offer.categoryId)?.name} isFavorite={favorites.has(offer.slug)} onToggleFav={toggleFav} />)}</div></section>}
+
+        {!loading && q && total === 0 && (
+          <div className="text-center py-20 px-4">
+            <div className="w-20 h-20 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-[#FFF0F2]">
+              <Search className="w-9 h-9 text-[#E10A2B]" strokeWidth={1.8} />
             </div>
-            <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>Aucun résultat</h2>
-            <p className="text-sm text-[#6a6a80] max-w-sm">
-              Aucun marchand ne correspond à « <span style={{ color: 'var(--text-primary)' }}>{q}</span> ».
-              Essayez avec d'autres mots-clés.
+            <h2 className="text-xl font-extrabold mb-2" style={{ color: "var(--text-primary)" }}>
+              Aucun résultat
+            </h2>
+            <p className="text-sm max-w-xs mx-auto mb-6" style={{ color: "var(--text-secondary)" }}>
+              Aucune adresse ne correspond à « {q} ». Essayez un autre mot-clé ou parcourez nos offres.
             </p>
-            <Link href="/" className="mt-6 px-5 py-2.5 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90"
-              style={{ background: 'linear-gradient(135deg, #FF2D55, #CC2444)' }}>
-              Retour à l'accueil
+            <Link
+              href="/offers"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-bold text-white bg-[#E10A2B] hover:bg-[#C20824] transition-colors"
+            >
+              Voir toutes les offres
+              <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         )}
 
-        {/* Results grid */}
-        {!loading && merchants.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {merchants.map(m => {
-              const img = getMerchantImage(m)
-              const rating = getRating(m)
-              const reviews = getReviewCount(m)
-              return (
-                <Link
-                  key={m._id}
-                  href={`/merchants/${m.slug}`}
-                  className="group rounded-2xl overflow-hidden border transition-all duration-200 hover:border-[#FF2D55]/20 hover:shadow-lg hover:shadow-emerald-500/5"
-                  style={{ background: 'var(--surface-1)', borderColor: 'var(--card-border)' }}
-                >
-                  {/* Image */}
-                  <div className="relative h-44 overflow-hidden">
-                    {img ? (
-                      <ImageCarousel
-                        images={[m.coverImage || '', ...(m.images || []), m.logo || ''].filter(Boolean)}
-                        alt={m.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center"
-                        style={{ background: 'rgba(255,255,255,0.04)' }}>
-                        <Store className="w-12 h-12 text-[#6a6a80] opacity-30" />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                    {/* Categories badge */}
-                    {m.categories && m.categories.length > 0 && (
-                      <div className="absolute top-3 left-3 flex gap-1.5 flex-wrap">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-white"
-                          style={{ background: 'rgba(255, 45, 85, 0.85)', backdropFilter: 'blur(4px)' }}>
-                          {m.categories[0]}
-                        </span>
-                      </div>
-                    )}
-
-                    {m.verified && (
-                      <div className="absolute top-3 right-3">
-                        <BadgeCheck className="w-5 h-5 text-[#FF2D55] drop-shadow-lg" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Info */}
-                  <div className="p-4">
-                    <h3 className="text-sm font-semibold mb-1 line-clamp-1 group-hover:text-[#FF2D55] transition-colors" style={{ color: 'var(--text-primary)' }}>
-                      {m.name}
-                    </h3>
-                    <div className="flex items-center gap-2 mb-3">
-                      {m.city && (
-                        <span className="text-[11px] text-[#6a6a80] flex items-center gap-1">
-                          <MapPin className="w-3 h-3" />
-                          {m.city}
-                        </span>
-                      )}
-                      {m.categories && m.categories.length > 1 && (
-                        <span className="text-[11px] text-[#6a6a80]">
-                          · {m.categories.slice(1, 3).join(', ')}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between">
-                      {rating && (
-                        <div className="flex items-center gap-1">
-                          <Star className="w-3.5 h-3.5 text-[#FF2D55] fill-[#FF2D55]" />
-                          <span className="text-xs text-[#FF2D55] font-medium">{rating}</span>
-                          <span className="text-[10px] text-[#6a6a80]">({reviews})</span>
-                        </div>
-                      )}
-                      <span className="text-xs text-[#FF2D55] font-medium flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                        Voir <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              )
-            })}
+        {!loading && !q && (
+          <div
+            className="rounded-2xl border p-8 text-center"
+            style={{ background: "var(--surface-2)", borderColor: "var(--border)" }}
+          >
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+              Tapez un nom de restaurant, de ville ou d&apos;activité dans la barre de recherche ci-dessus.
+            </p>
           </div>
         )}
       </main>
+
+      <Footer />
     </div>
   )
 }
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center" style={{ background: '#0a0a0f' }}>
-        <div className="w-8 h-8 rounded-full border-2 border-[#FF2D55] border-t-transparent animate-spin" />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--surface-0)" }}>
+          <div className="w-8 h-8 border-2 border-[#E10A2B] border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
       <SearchContent />
     </Suspense>
   )

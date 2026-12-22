@@ -38,6 +38,7 @@ interface SearchAutocompleteProps {
   variant?: "default" | "compact"
   /** ID prefix for unique IDs */
   idPrefix?: string
+  initialQuery?: string
 }
 
 export default function SearchAutocomplete({
@@ -46,9 +47,10 @@ export default function SearchAutocomplete({
   wrapperStyle,
   variant = "default",
   idPrefix = "search",
+  initialQuery = "",
 }: SearchAutocompleteProps) {
   const router = useRouter()
-  const [query, setQuery] = useState("")
+  const [query, setQuery] = useState(initialQuery)
   const [results, setResults] = useState<SearchResults | null>(null)
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
@@ -56,6 +58,7 @@ export default function SearchAutocomplete({
   const wrapperRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const searchEdited = useRef(false)
 
   // Typewriter animation state
   const [twText, setTwText] = useState("")
@@ -132,6 +135,7 @@ export default function SearchAutocomplete({
   }, [])
 
   useEffect(() => {
+    if (!searchEdited.current && query === initialQuery) return
     if (debounceRef.current) clearTimeout(debounceRef.current)
     if (!query.trim()) {
       setResults(null)
@@ -140,7 +144,7 @@ export default function SearchAutocomplete({
     }
     debounceRef.current = setTimeout(() => doSearch(query), 300)
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current) }
-  }, [query, doSearch])
+  }, [query, doSearch, initialQuery])
 
   // Close on click outside
   useEffect(() => {
@@ -238,7 +242,7 @@ export default function SearchAutocomplete({
           id={`${idPrefix}-input`}
           type="text"
           value={query}
-          onChange={e => setQuery(e.target.value)}
+          onChange={e => { searchEdited.current = true; setQuery(e.target.value) }}
           onFocus={() => { if (results && results.merchants.length > 0) setOpen(true) }}
           onKeyDown={handleKeyDown}
           className="bg-transparent text-sm outline-none w-full" style={{ color: 'var(--text-primary)' }}
@@ -275,25 +279,25 @@ export default function SearchAutocomplete({
         )}
       </div>
 
-      {/* ─── Dropdown ─── */}
+        {/* Dropdown */}
       {open && results && results.merchants.length > 0 && (
         <div
           id={`${idPrefix}-listbox`}
           role="listbox"
           className="absolute left-0 right-0 mt-2 rounded-2xl overflow-hidden z-[100] border"
           style={{
-            background: 'rgba(18, 18, 26, 0.98)',
-            borderColor: 'rgba(255,255,255,0.08)',
+            background: 'var(--card)',
+            borderColor: 'var(--border)',
             backdropFilter: 'blur(20px)',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.5), 0 0 30px rgba(16,185,129,0.05)',
+            boxShadow: '0 18px 48px rgba(17,18,22,0.14)',
           }}
         >
           {/* Results header */}
           <div className="px-4 pt-3 pb-2 flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-wider text-[#6a6a80] font-semibold">
+            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: 'var(--text-secondary)' }}>
               Marchands
             </span>
-            <span className="text-[10px] text-[#6a6a80]">
+            <span className="text-[10px]" style={{ color: 'var(--text-tertiary)' }}>
               {results.total} résultat{results.total !== 1 ? 's' : ''}
             </span>
           </div>
@@ -311,49 +315,47 @@ export default function SearchAutocomplete({
                 aria-selected={isActive}
                 onClick={() => goToMerchant(m.slug)}
                 onMouseEnter={() => setActiveIndex(idx)}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 transition-colors text-left ${
-                  isActive ? '' : 'hover:bg-white/5'
-                }`}
-                style={isActive ? { background: 'rgba(255, 45, 85, 0.08)' } : undefined}
+                className="w-full flex items-center gap-3 px-4 py-2.5 transition-colors text-left"
+                style={isActive ? { background: 'rgba(225, 10, 43, 0.07)' } : undefined}
               >
                 {/* Avatar */}
                 <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center"
-                  style={{ background: img ? undefined : 'rgba(255,255,255,0.06)' }}>
+                  style={{ background: img ? undefined : 'var(--surface-2)' }}>
                   {img ? (
                     <img src={img} alt={m.name} className="w-full h-full object-cover" />
                   ) : (
-                    <Store className="w-5 h-5 text-[#6a6a80]" />
+                    <Store className="w-5 h-5 text-[#E10A2B]" />
                   )}
                 </div>
 
                 {/* Info */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-semibold text-white truncate">{m.name}</span>
+                    <span className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{m.name}</span>
                     {m.verified && (
-                      <BadgeCheck className="w-3.5 h-3.5 text-[#FF2D55] shrink-0" />
+                      <BadgeCheck className="w-3.5 h-3.5 text-[#E10A2B] shrink-0" />
                     )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
                     {m.categories?.[0] && (
-                      <span className="text-[11px] text-[#6a6a80] truncate">{m.categories[0]}</span>
+                      <span className="text-[11px] truncate" style={{ color: 'var(--text-secondary)' }}>{m.categories[0]}</span>
                     )}
                     {m.city && (
-                      <span className="text-[11px] text-[#6a6a80] flex items-center gap-0.5">
-                        <MapPin className="w-2.5 h-2.5" />
+                      <span className="text-[11px] flex items-center gap-0.5" style={{ color: 'var(--text-secondary)' }}>
+                        <MapPin className="w-2.5 h-2.5 text-[#E10A2B]" />
                         {m.city}
                       </span>
                     )}
                     {rating && (
-                      <span className="text-[11px] text-[#FF2D55] flex items-center gap-0.5">
-                        <Star className="w-2.5 h-2.5 fill-[#FF2D55]" />
+                      <span className="text-[11px] font-semibold flex items-center gap-0.5" style={{ color: 'var(--text-primary)' }}>
+                        <Star className="w-2.5 h-2.5 fill-[#F5B400] text-[#F5B400]" />
                         {rating}
                       </span>
                     )}
                   </div>
                 </div>
 
-                <ChevronRight className="w-4 h-4 text-[#6a6a80] shrink-0" />
+                <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-tertiary)' }} />
               </button>
             )
           })}
@@ -366,13 +368,11 @@ export default function SearchAutocomplete({
               aria-selected={activeIndex === results.merchants.length}
               onClick={goToSearch}
               onMouseEnter={() => setActiveIndex(results.merchants.length)}
-              className={`w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium transition-colors border-t ${
-                activeIndex === results.merchants.length ? '' : 'hover:bg-white/5'
-              }`}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold transition-colors border-t"
               style={{
-                borderColor: 'rgba(255,255,255,0.06)',
-                color: '#FF2D55',
-                background: activeIndex === results.merchants.length ? 'rgba(255, 45, 85, 0.08)' : undefined,
+                borderColor: 'var(--border)',
+                color: '#E10A2B',
+                background: activeIndex === results.merchants.length ? 'rgba(225, 10, 43, 0.06)' : undefined,
               }}
             >
               Voir tous les résultats ({results.total})
@@ -388,13 +388,11 @@ export default function SearchAutocomplete({
               aria-selected={activeIndex === results.merchants.length}
               onClick={goToSearch}
               onMouseEnter={() => setActiveIndex(results.merchants.length)}
-              className={`w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium transition-colors border-t ${
-                activeIndex === results.merchants.length ? '' : 'hover:bg-white/5'
-              }`}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold transition-colors border-t"
               style={{
-                borderColor: 'rgba(255,255,255,0.06)',
-                color: '#FF2D55',
-                background: activeIndex === results.merchants.length ? 'rgba(255, 45, 85, 0.08)' : undefined,
+                borderColor: 'var(--border)',
+                color: '#E10A2B',
+                background: activeIndex === results.merchants.length ? 'rgba(225, 10, 43, 0.06)' : undefined,
               }}
             >
               Voir la page de résultats
@@ -409,20 +407,20 @@ export default function SearchAutocomplete({
         <div
           className="absolute left-0 right-0 mt-2 rounded-2xl overflow-hidden z-[100] border"
           style={{
-            background: 'rgba(18, 18, 26, 0.98)',
-            borderColor: 'rgba(255,255,255,0.08)',
+            background: 'var(--card)',
+            borderColor: 'var(--border)',
             backdropFilter: 'blur(20px)',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+            boxShadow: '0 18px 48px rgba(17,18,22,0.14)',
           }}
         >
           <div className="px-4 py-6 text-center">
-            <Search className="w-8 h-8 text-[#6a6a80] mx-auto mb-2 opacity-50" />
-            <p className="text-sm text-[#6a6a80]">
-              Aucun marchand trouvé pour "<span className="text-white">{query}</span>"
+            <Search className="w-8 h-8 mx-auto mb-2 opacity-40 text-[#E10A2B]" />
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+              Aucun marchand trouvé pour "<span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{query}</span>"
             </p>
             <button
               onClick={goToSearch}
-              className="mt-3 text-sm text-[#FF2D55] font-medium hover:underline"
+              className="mt-3 text-sm text-[#E10A2B] font-semibold hover:underline"
             >
               Rechercher dans toutes les offres
             </button>

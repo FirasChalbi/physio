@@ -1,4 +1,4 @@
-// components/Logo.tsx — Reusable LifeYvelines brand logo
+// components/Logo.tsx — Reusable Life brand logo
 import Link from "next/link"
 
 interface LogoProps {
@@ -9,40 +9,28 @@ interface LogoProps {
 
 export default function Logo({ size = "md", href = "/", className = "" }: LogoProps) {
   const sizes = {
-    sm: { icon: "w-4 h-4", life: "text-sm", yvelines: "text-[9px]" },
-    md: { icon: "w-4 h-4", life: "text-lg", yvelines: "text-[10px]" },
-    lg: { icon: "w-4 h-7", life: "text-xl", yvelines: "text-[11px]" },
+    sm: { icon: "w-4 h-4", life: "text-base" },
+    md: { icon: "w-5 h-5", life: "text-xl" },
+    lg: { icon: "w-6 h-8", life: "text-[28px]" },
   }
   const s = sizes[size]
 
   const content = (
-    <span className={`flex items-center gap-1.5 ${className}`}>
-      <img 
-        src="/logo2.png" 
-        alt="Life Icon" 
-        className={`${s.icon} object-contain flex-shrink-0 mb-0`}
+    <span className={`inline-flex items-center gap-1.5 ${className}`}>
+      <img
+        src="/logo2.png"
+        alt=""
+        className={`${s.icon} object-contain shrink-0`}
       />
-      <span className="flex items-baseline gap-0.5 tracking-tight">
-        <span className={`${s.life} font-bold`}
-        style={{ letterSpacing: "0.03em", fontSize: "1.7em", color: 'var(--text-primary)' }}
-        >Life</span>
-        {/* <span
-          className={`${s.yvelines} font-semibold`}
-          style={{ color: "#FF2D55", letterSpacing: "0.01em" }}
-        >Yvelines</span> */}
+      <span
+        className={`${s.life} font-extrabold tracking-tight leading-none`}
+        style={{ color: "var(--text-primary)" }}
+      >
+        Life
       </span>
     </span>
   )
 
   if (!href) return content
-  return <Link href={href}>{content}</Link>
+  return <Link href={href} className="inline-flex items-center">{content}</Link>
 }
-{/* <span
-          className={`${s.life} font-bold text-white lowercase tracking-tighter`}
-          style={{ fontFamily: "var(--font-fredoka), sans-serif", letterSpacing: "0.05em", fontSize: "1.7em" }}
-        >life</span>
-        <span
-          className={`${s.yvelines} font-semibold`}
-          style={{ color: "#FF2D55", letterSpacing: "0.03em" ,fontFamily: "var(--font-fredoka), sans-serif"}}
-        >Yvelines</span>
-      </span> */}
