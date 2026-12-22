@@ -3,6 +3,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
+.life-nearby-rail { grid-auto-columns: calc((100% - 24px) / 2.12); }
+@media (min-width: 768px) {
+  .life-nearby-rail { grid-auto-columns: calc((100% - 32px) / 3); }
+}
+@media (min-width: 1024px) {
+  .life-nearby-rail { grid-auto-columns: calc((100% - 60px) / 4); }
+}
+
 .life-video-slider { --swiper-pagination-color: #E10A2B; --swiper-pagination-bullet-inactive-color: #a1a1aa; }
 .life-heart-glass {
   background-color: rgb(30 30 30 / 13%);

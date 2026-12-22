@@ -1,7 +1,7 @@
 // app/page.tsx — Homepage redesigned to faithfully match the "Life" reference design
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
@@ -9,6 +9,8 @@ import {
   Search,
   Star,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Ticket,
   MoreHorizontal,
   ShoppingBag,
@@ -93,6 +95,8 @@ export default function HomePage() {
 
   // Filters
   const [activeCity, setActiveCity] = useState("all")
+  const nearbyRailRef = useRef<HTMLDivElement>(null)
+  const [nearbyScroll, setNearbyScroll] = useState({ previous: false, next: false })
   const [activeCategoryTab, setActiveCategoryTab] = useState("restaurant")
   const [allOffersCity, setAllOffersCity] = useState("all")
   const [allOffersCategory, setAllOffersCategory] = useState("all")
@@ -224,8 +228,29 @@ export default function HomePage() {
         : activeMerchants.filter((m) => {
             return Boolean(activeCityData && matchesSearch([m.city, m.municipality], activeCityData.name))
           })
-    return base.sort((a, b) => merchantPriority(a, featuredIds, a._id) - merchantPriority(b, featuredIds, b._id)).slice(0, 8)
+    return base.sort((a, b) => merchantPriority(a, featuredIds, a._id) - merchantPriority(b, featuredIds, b._id)).slice(0, 15)
   }, [activeMerchants, activeCity, activeCityData, featuredIds])
+
+  const updateNearbyScroll = () => {
+    const rail = nearbyRailRef.current
+    if (!rail) return
+    setNearbyScroll({ previous: rail.scrollLeft > 1, next: rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1 })
+  }
+
+  useEffect(() => {
+    const rail = nearbyRailRef.current
+    if (!rail) return
+    rail.scrollLeft = 0
+    updateNearbyScroll()
+    const observer = new ResizeObserver(updateNearbyScroll)
+    observer.observe(rail)
+    return () => observer.disconnect()
+  }, [activeCity, nearbyMerchants.length, loading])
+
+  const scrollNearby = (direction: -1 | 1) => {
+    const rail = nearbyRailRef.current
+    if (rail) rail.scrollBy({ left: direction * rail.clientWidth, behavior: reduceMotion ? "instant" : "smooth" })
+  }
 
   const newMerchants = useMemo(() => [...activeMerchants].sort((a, b) => {
     return Number(Boolean(b.videoUrl)) - Number(Boolean(a.videoUrl)) || (b.rating || parseFloat(b.average_rating || "0")) - (a.rating || parseFloat(a.average_rating || "0"))
@@ -420,13 +445,15 @@ export default function HomePage() {
             >
               Bons plans près de vous
             </h2>
-            <Link
-              href={activeCityData ? `/merchants?city=${encodeURIComponent(activeCityData.name)}` : "/merchants"}
-              className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#E10A2B] hover:text-[#C20824] shrink-0"
-            >
-              Voir tout
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="hidden md:flex items-center gap-2">
+                <button type="button" aria-label="Voir les adresses précédentes" onClick={() => scrollNearby(-1)} disabled={!nearbyScroll.previous} className="flex size-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--text-primary)] transition-colors hover:text-[#E10A2B] disabled:opacity-35 disabled:cursor-not-allowed"><ChevronLeft className="size-5" /></button>
+                <button type="button" aria-label="Voir les adresses suivantes" onClick={() => scrollNearby(1)} disabled={!nearbyScroll.next} className="flex size-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--text-primary)] transition-colors hover:text-[#E10A2B] disabled:opacity-35 disabled:cursor-not-allowed"><ChevronRight className="size-5" /></button>
+              </div>
+              <Link href={activeCityData ? `/merchants?city=${encodeURIComponent(activeCityData.name)}` : "/merchants"} className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#E10A2B] hover:text-[#C20824]">
+                Voir tout <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
 
           {/* City filter pills */}
@@ -469,16 +496,16 @@ export default function HomePage() {
             })}
           </div>
 
-          {/* 2-col mobile grid matching reference image, 4-col desktop */}
+          {/* One swipeable row, with a small preview of the next card on mobile. */}
           {loading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+            <div className="life-nearby-rail grid grid-flow-col gap-3 sm:gap-4 lg:gap-5 overflow-hidden">
               {Array.from({ length: 4 }).map((_, i) => (
                 <SkeletonCard key={i} />
               ))}
             </div>
           ) : nearbyMerchants.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-              {nearbyMerchants.slice(0, 4).map((m, index) => (
+            <div ref={nearbyRailRef} onScroll={updateNearbyScroll} tabIndex={0} role="region" aria-label="Bons plans près de vous, défilement horizontal" className="life-nearby-rail grid grid-flow-col gap-3 sm:gap-4 lg:gap-5 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 outline-none focus-visible:ring-2 focus-visible:ring-[#E10A2B]/40">
+              {nearbyMerchants.map((m) => (
                 <MerchantDealCard
                   key={m._id}
                   merchant={m}
@@ -487,7 +514,7 @@ export default function HomePage() {
                   maxDiscount={getMaxDiscount(m._id)}
                   offerCount={getOfferCount(m._id)}
                   fromPrice={getFromPrice(m._id)}
-                  className={index > 1 ? "hidden md:flex" : ""}
+                  className="snap-start"
                 />
               ))}
             </div>
