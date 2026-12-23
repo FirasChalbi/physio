@@ -23,8 +23,10 @@ function formatRating(val?: number | string) {
   return n.toFixed(1).replace(".", ",")
 }
 
-function formatPrice(price: number) {
-  return price.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(price) ? 0 : 2, maximumFractionDigits: 2 })
+function formatPrice(price?: number | string | null) {
+  const n = typeof price === "string" ? parseFloat(price.replace(",", ".")) : Number(price)
+  if (!Number.isFinite(n)) return "0"
+  return n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })
 }
 
 function shortCategory(label: string) {
@@ -78,7 +80,7 @@ export function MerchantDealCard({
   const CatIcon = getCategoryIcon(primaryCat)
   const ratingStr = formatRating(merchant.rating || merchant.average_rating)
   const reviews = merchant.reviewCount || parseInt(merchant.review_count || "0") || 0
-  const imgs = [...new Set([merchant.coverImage || "", ...(merchant.images || []), merchant.logo || ""].filter(Boolean))]
+  const imgs = [...new Set([merchant.coverImage || "", ...(Array.isArray(merchant.images) ? merchant.images : []), merchant.logo || ""].filter(Boolean))]
   const category = shortCategory(primaryCat)
 
   return (
@@ -199,7 +201,7 @@ export function OfferDealCard({
   const badgeLabel = categoryName || "Bon plan"
   const CatIcon = getCategoryIcon(badgeLabel)
   const ratingStr = formatRating(offer.rating)
-  const imgs = [offer.coverImage, ...(offer.galleryImages || [])].filter(Boolean)
+  const imgs = [offer.coverImage, ...(Array.isArray(offer.galleryImages) ? offer.galleryImages : [])].filter(Boolean)
 
   return (
     <Link

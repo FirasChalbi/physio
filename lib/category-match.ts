@@ -10,12 +10,12 @@ const groups = [
 
 export function matchesCategory(labels: (string | undefined | null)[] | undefined, category: string) {
   const target = normalize(category)
-  if (!target) return false
+  if (!target || !Array.isArray(labels)) return false
   const group = groups.find((pattern) => pattern.test(target))
-  return Boolean(labels?.some((label) => {
+  return labels.some((label) => {
     const value = normalize(label)
     return value && (value.includes(target) || target.includes(value) || group?.test(value))
-  }))
+  })
 }
 
 export function restaurantFirst<T extends { name: string; slug: string }>(categories: T[]) {
