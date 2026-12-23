@@ -133,10 +133,15 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
     let cancelled = false
     if (video) {
       video.muted = false
-      void video.play().catch(() => {
+      video.volume = 1
+      void video.play().catch((error: DOMException) => {
         if (cancelled) return
-        video.muted = true
-        void video.play().catch(() => {})
+        if (error.name === "NotAllowedError") {
+          // Mobile browsers may require user activation for audible autoplay.
+          // Keep the splash automatic when that policy blocks sound.
+          video.muted = true
+          void video.play().catch(() => { if (!cancelled) setPhase("intro") })
+        } else if (error.name !== "AbortError") setPhase("intro")
       })
     }
     const timeout = window.setTimeout(() => setPhase("intro"), 12000)
@@ -146,13 +151,6 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
       video?.pause()
     }
   }, [phase])
-
-  const enableSplashAudio = () => {
-    const video = splashVideoRef.current
-    if (!video || !video.muted) return
-    video.muted = false
-    void video.play().catch(() => { video.muted = true; void video.play().catch(() => {}) })
-  }
 
   useEffect(() => { if (active) dialogRef.current?.focus() }, [active, phase, step])
 
@@ -182,7 +180,7 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
       }}>
         <AnimatePresence mode="wait" initial={false}>
           {phase === "splash" ? <motion.div key="splash" className="welcome-splash" exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            <video ref={splashVideoRef} src="/life-splash.mp4" playsInline preload="auto" onClick={enableSplashAudio} onEnded={() => setPhase("intro")} onError={() => setPhase("intro")} className="absolute inset-0 w-full h-full object-cover object-center" aria-label="Animation de bienvenue Life" />
+            <video ref={splashVideoRef} src="/life-splash.mp4" autoPlay playsInline preload="auto" onEnded={() => setPhase("intro")} onError={() => setPhase("intro")} className="absolute inset-0 w-full h-full object-cover object-center" aria-label="Animation de bienvenue Life" />
             <button type="button" onClick={() => setPhase("intro")} className="absolute bottom-7 right-6 rounded-full bg-white/85 text-[#111216] px-4 py-2 text-xs font-semibold backdrop-blur-md shadow-sm">Passer l’intro</button>
           </motion.div> : <motion.div key="intro" className="welcome-intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : 0.3 }}>
             <div className="welcome-panel">
