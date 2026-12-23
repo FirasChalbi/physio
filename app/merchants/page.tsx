@@ -7,7 +7,7 @@ import { Search, SlidersHorizontal, X, Store } from "lucide-react"
 import SiteHeader from "@/components/SiteHeader"
 import Footer from "@/components/Footer"
 import { MerchantDealCard, type MerchantCardData, type OfferCardData } from "@/components/LifeCards"
-import { matchesCategory, matchesSearch, matchesSearchCategory, restaurantFirst, merchantPriority } from "@/lib/category-match"
+import { matchesCategory, matchesSearch, matchesSearchCategory, restaurantFirst, merchantPriority, uniqueCategories, categoryKey } from "@/lib/category-match"
 
 type Category = { _id: string; name: string; slug: string }
 type Merchant = MerchantCardData & { active?: boolean }
@@ -218,8 +218,8 @@ function MerchantsContent() {
           >
             Tout
           </button>
-          {categories.map((c) => {
-            const active = selCat === c.slug
+          {uniqueCategories(categories).map((c) => {
+            const active = selectedCategory ? categoryKey(selectedCategory) === categoryKey(c) : selCat === c.slug
             return (
               <button
                 key={c._id}

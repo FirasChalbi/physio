@@ -11,14 +11,12 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Ticket,
-  MoreHorizontal,
   ShoppingBag,
 } from "lucide-react"
-import { RestaurantIcon, HotelIcon, CafeIcon, LotusIcon } from "@/components/LifeIcons"
+import CategoryIcon from "@/components/CategoryIcon"
 import SiteHeader from "@/components/SiteHeader"
 import CityPicker from "@/components/CityPicker"
-import { merchantPriority, restaurantFirst, matchesCategory, matchesSearch } from "@/lib/category-match"
+import { merchantPriority, restaurantFirst, matchesCategory, matchesSearch, uniqueCategories, categoryKey } from "@/lib/category-match"
 import VideoSlider from "@/components/VideoSlider"
 import Footer from "@/components/Footer"
 import {
@@ -44,12 +42,12 @@ const REGION = "Île-de-France"
 const DEFAULT_HERO_IMAGE = "/life-terrace.webp"
 
 const QUICK_CATEGORIES = [
-  { name: "Restaurants", href: "/merchants?category=restaurant", icon: RestaurantIcon },
-  { name: "Hôtels", href: "/merchants?category=sejours", icon: HotelIcon },
-  { name: "Cafés", href: "/merchants?category=cafe", icon: CafeIcon },
-  { name: "Loisirs", href: "/merchants?category=loisirs", icon: Ticket },
-  { name: "Bien-être", href: "/merchants?category=bien-etre", icon: LotusIcon },
-  { name: "Autres", href: "/categories", icon: MoreHorizontal },
+  { name: "Restaurants", href: "/merchants?category=restaurant" },
+  { name: "Hôtels", href: "/merchants?category=sejours" },
+  { name: "Cafés", href: "/merchants?category=cafe" },
+  { name: "Loisirs", href: "/merchants?category=loisirs" },
+  { name: "Bien-être", href: "/merchants?category=bien-etre" },
+  { name: "Autres", href: "/categories" },
 ]
 
 const CATEGORY_TABS = [
@@ -314,16 +312,18 @@ export default function HomePage() {
     [offers]
   )
   const filteredOffers = useMemo(() => {
+    const chosenCategory = categories.find(c => c._id === allOffersCategory)
+    const matchingIds = new Set(categories.filter(c => chosenCategory && categoryKey(c) === categoryKey(chosenCategory)).map(c => c._id))
     return offers.filter((o) => {
       const offerCity = (o.city || "").toLowerCase()
       const cityMatch =
         allOffersCity === "all" ||
         offerCity.includes(allOffersCity.toLowerCase()) ||
         (offerCity !== "" && allOffersCity.toLowerCase().includes(offerCity))
-      const catMatch = allOffersCategory === "all" || o.categoryId === allOffersCategory
+      const catMatch = allOffersCategory === "all" || o.categoryId === allOffersCategory || matchingIds.has(o.categoryId)
       return cityMatch && catMatch
     })
-  }, [offers, allOffersCity, allOffersCategory])
+  }, [offers, allOffersCity, allOffersCategory, categories])
 
   const recentOffers = useMemo(
     () => recentlyViewed.map((s) => offers.find((o) => o.slug === s)).filter((o): o is Offer => Boolean(o)),
@@ -439,14 +439,14 @@ export default function HomePage() {
         {/* ═══════════ CATEGORY ICON TILES ROW ═══════════ */}
         <section className="px-3 sm:px-4 pt-3 pb-3 lg:px-0 lg:pt-5 lg:pb-7">
           <div className="grid grid-cols-6 gap-2 sm:gap-3.5 md:gap-5 lg:gap-3 max-w-4xl lg:max-w-none mx-auto">
-            {QUICK_CATEGORIES.map(({ name, href, icon: Icon }) => (
+            {QUICK_CATEGORIES.map(({ name, href }) => (
               <Link
                 key={name}
                 href={href}
                 className="group flex flex-col items-center justify-center gap-1.5 lg:gap-2 rounded-2xl bg-[#FFF4F5] dark:bg-[#E10A2B]/15 min-h-[62px] lg:min-h-[84px] px-0.5 py-2 lg:py-3 transition-all active:scale-95 lg:hover:-translate-y-0.5 lg:hover:bg-[#FFE6EA] dark:lg:hover:bg-[#E10A2B]/25"
               >
                 <div className="flex items-center justify-center">
-                  <Icon className={`w-6 h-6 sm:w-8 sm:h-8 text-[#E10A2B] ${name === "Loisirs" ? "-rotate-45" : ""}`} strokeWidth={1.7} />
+                  <CategoryIcon label={name} className="size-10 sm:size-12 lg:size-14" />
                 </div>
                 <span
                   className="text-[9px] sm:text-xs lg:text-sm lg:font-semibold font-medium text-center leading-tight line-clamp-1"
@@ -865,7 +865,7 @@ export default function HomePage() {
                 >
                   Toutes catégories
                 </button>
-                {categories.map((c) => {
+                {uniqueCategories(categories).map((c) => {
                   const active = allOffersCategory === c._id
                   return (
                     <button

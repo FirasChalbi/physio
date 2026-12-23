@@ -7,7 +7,7 @@ import Link from "next/link"
 import { Search, SlidersHorizontal, X, Tag, ArrowRight } from "lucide-react"
 import SiteHeader from "@/components/SiteHeader"
 import Footer from "@/components/Footer"
-import { matchesCategory, matchesSearch, restaurantFirst, merchantPriority } from "@/lib/category-match"
+import { matchesCategory, matchesSearch, restaurantFirst, merchantPriority, uniqueCategories, categoryKey } from "@/lib/category-match"
 import {
   OfferDealCard,
   MerchantDealCard,
@@ -220,8 +220,8 @@ function OffersContent() {
           >
             Tout
           </button>
-          {categories.map((c) => {
-            const active = selectedCategory?._id === c._id
+          {uniqueCategories(categories).map((c) => {
+            const active = selectedCategory ? categoryKey(selectedCategory) === categoryKey(c) : false
             return (
               <button
                 key={c._id}

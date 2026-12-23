@@ -6,7 +6,7 @@ import SiteHeader from "@/components/SiteHeader"
 import Footer from "@/components/Footer"
 import connectDB from "@/lib/mongodb"
 import { getCategoryModel } from "@/lib/models/Category"
-import { restaurantFirst } from "@/lib/category-match"
+import { uniqueCategories } from "@/lib/category-match"
 
 export const dynamic = "force-dynamic"
 
@@ -41,7 +41,7 @@ export default async function CategoriesPage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {restaurantFirst(categories).map((category) => (
+          {uniqueCategories(categories).map((category) => (
             <Link
               key={category.slug}
               href={`/categories/${encodeURIComponent(category.slug)}`}
@@ -52,7 +52,7 @@ export default async function CategoriesPage() {
                 boxShadow: "var(--card-shadow)",
               }}
             >
-              <div className="w-12 h-12 rounded-2xl bg-[#FFF0F2] flex items-center justify-center mb-4 transition-colors group-hover:bg-[#FFE1E6]">
+              <div className="w-16 h-16 rounded-2xl bg-[#FFF4F5] flex items-center justify-center mb-4 transition-colors group-hover:bg-[#FFE1E6]">
                 <CategoryIcon label={category.name} />
               </div>
               <h2 className="text-base font-bold leading-snug" style={{ color: "var(--text-primary)" }}>

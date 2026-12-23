@@ -22,6 +22,22 @@ export function restaurantFirst<T extends { name: string; slug: string }>(catego
   return [...categories].sort((a, b) => Number(matchesCategory([b.name, b.slug], "restaurant")) - Number(matchesCategory([a.name, a.slug], "restaurant")))
 }
 
+export function categoryKey(category: { name: string; slug: string }) {
+  return /^restaurants?$/.test(normalize(category.name)) || /^restaurants?$/.test(normalize(category.slug))
+    ? "restaurant"
+    : normalize(category.slug)
+}
+
+export function uniqueCategories<T extends { name: string; slug: string }>(categories: T[]) {
+  const seen = new Set<string>()
+  return restaurantFirst(categories).filter(category => {
+    const key = categoryKey(category)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function matchesSearch(fields: (string | undefined)[], query: string) {
   const text = normalize(fields.filter(Boolean).join(" "))
   return normalize(query).split(/\s+/).every(word => text.includes(word))

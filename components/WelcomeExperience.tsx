@@ -3,8 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { CalendarDays, Check, ChevronRight, Heart, MapPin, Star, Ticket } from "lucide-react"
-import { RestaurantIcon } from "@/components/LifeIcons"
+import { CalendarDays, Check, ChevronRight, Heart, Star } from "lucide-react"
+import CategoryIcon from "@/components/CategoryIcon"
 import Logo from "@/components/Logo"
 
 const WELCOME_KEY = "life_welcome_completed_v1"
@@ -84,10 +84,10 @@ function SlideIllustration({ index }: { index: number }) {
       </div>
     </div>
   )
-  const tiles = [{ name: "Restaurants", Icon: RestaurantIcon }, { name: "Loisirs", Icon: Ticket }, { name: "Événements", Icon: CalendarDays }, { name: "Bons plans", Icon: Star }]
-  return <div className="welcome-tile-grid" aria-hidden="true">{tiles.map(({ name, Icon }, i) => (
+  const tiles = ["Restaurants", "Loisirs", "Événements", "Bons plans"]
+  return <div className="welcome-tile-grid" aria-hidden="true">{tiles.map((name, i) => (
     <motion.div key={name} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07, duration: 0.3 }} className="flex flex-col items-center justify-center gap-3 rounded-[22px] bg-[#fff1f3] px-2 py-4 sm:py-5">
-      <Icon className={`size-10 sm:size-12 text-[#E10A2B] ${name === "Loisirs" ? "-rotate-45" : ""}`} strokeWidth={1.9} />
+      <CategoryIcon label={name} className="size-16 sm:size-20" />
       <span className="font-bold text-sm sm:text-base">{name}</span>
     </motion.div>
   ))}</div>
@@ -100,6 +100,7 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
   const [step, setStep] = useState(0)
   const [direction, setDirection] = useState(1)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const splashVideoRef = useRef<HTMLVideoElement>(null)
   const started = useRef(false)
   const active = phase === "splash" || phase === "intro"
 
@@ -128,9 +129,30 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
 
   useEffect(() => {
     if (phase !== "splash") return
+    const video = splashVideoRef.current
+    let cancelled = false
+    if (video) {
+      video.muted = false
+      void video.play().catch(() => {
+        if (cancelled) return
+        video.muted = true
+        void video.play().catch(() => {})
+      })
+    }
     const timeout = window.setTimeout(() => setPhase("intro"), 12000)
-    return () => window.clearTimeout(timeout)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeout)
+      video?.pause()
+    }
   }, [phase])
+
+  const enableSplashAudio = () => {
+    const video = splashVideoRef.current
+    if (!video || !video.muted) return
+    video.muted = false
+    void video.play().catch(() => { video.muted = true; void video.play().catch(() => {}) })
+  }
 
   useEffect(() => { if (active) dialogRef.current?.focus() }, [active, phase, step])
 
@@ -160,7 +182,7 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
       }}>
         <AnimatePresence mode="wait" initial={false}>
           {phase === "splash" ? <motion.div key="splash" className="welcome-splash" exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            <video src="/life-splash.mp4" autoPlay muted playsInline preload="auto" onEnded={() => setPhase("intro")} onError={() => setPhase("intro")} className="absolute inset-0 w-full h-full object-cover object-center" aria-label="Animation de bienvenue Life" />
+            <video ref={splashVideoRef} src="/life-splash.mp4" playsInline preload="auto" onClick={enableSplashAudio} onEnded={() => setPhase("intro")} onError={() => setPhase("intro")} className="absolute inset-0 w-full h-full object-cover object-center" aria-label="Animation de bienvenue Life" />
             <button type="button" onClick={() => setPhase("intro")} className="absolute bottom-7 right-6 rounded-full bg-white/85 text-[#111216] px-4 py-2 text-xs font-semibold backdrop-blur-md shadow-sm">Passer l’intro</button>
           </motion.div> : <motion.div key="intro" className="welcome-intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : 0.3 }}>
             <div className="welcome-panel">
