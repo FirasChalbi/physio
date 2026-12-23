@@ -29,15 +29,22 @@ function SlideIllustration({ index }: { index: number }) {
           <img src="/life-onboarding-restaurant.webp" alt="" className="size-full object-cover" draggable={false} />
           <Heart className="absolute top-2 right-2 size-7 text-white drop-shadow" strokeWidth={2} />
         </div>
-        <div className="p-3 sm:p-4">
+        <div className="p-3 sm:p-4 text-left">
           <div className="flex items-center gap-2.5">
-            <div className="size-11 rounded-xl bg-[#FFF0F2] flex shrink-0 items-center justify-center"><RestaurantIcon className="size-6 text-[#E10A2B]" /></div>
-            <div className="min-w-0 flex-1"><p className="font-bold text-[15px] leading-tight">La Ferme de Voisins</p><p className="text-[10px] text-neutral-500 mt-1">Restaurant · Événements</p></div>
-            <span className="size-5 rounded-full bg-blue-500 text-white flex items-center justify-center"><Check className="size-3.5" strokeWidth={3} /></span>
+            <div className="size-11 rounded-xl bg-[#FFF0F2] overflow-hidden flex shrink-0 items-center justify-center border border-neutral-100">
+              <img src="/life-onboarding-restaurant.webp" alt="" className="size-full object-cover grayscale contrast-110" draggable={false} />
+            </div>
+            <div className="min-w-0 flex-1"><p className="font-bold text-[15px] leading-tight text-[#111216]">La Ferme de Voisins</p><p className="text-[10px] text-neutral-500 mt-0.5">Restaurant · Événements</p></div>
+            <span className="size-5 rounded-full bg-blue-500 text-white flex shrink-0 items-center justify-center"><Check className="size-3.5" strokeWidth={3} /></span>
           </div>
-          <div className="mt-3 flex items-center gap-1 text-[10px] text-neutral-600"><div className="flex text-[#F5B400]">{Array.from({length: 5}, (_, i) => <Star key={i} className={`size-3.5 ${i < 4 ? "fill-current" : ""}`} />)}</div><span>(426 avis)</span></div>
-          <div className="flex gap-1.5 mt-3 text-[10px] font-medium"><span className="rounded-full border border-neutral-100 px-2 py-1">Cuisine française</span><span className="rounded-full border border-neutral-100 px-2 py-1">Gastronomique</span></div>
-          <div className="mt-3 flex items-center justify-center gap-2 rounded-full bg-[#E10A2B] text-white py-2.5 text-sm font-semibold"><CalendarDays className="size-4" /> Réserver</div>
+          <div className="mt-2.5 flex items-center gap-1.5 text-[10px] text-neutral-600">
+            <div className="flex text-[#F5B400]">{Array.from({length: 5}, (_, i) => <Star key={i} className="size-3.5 fill-current" />)}</div>
+            <span>(426 avis)</span>
+            <span className="text-neutral-300">|</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-emerald-600"><span className="size-1.5 rounded-full bg-emerald-500" />Ouvert</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5 mt-2.5 text-[10px] font-medium text-neutral-700"><span className="rounded-full bg-neutral-100 px-2.5 py-1">Cuisine française</span><span className="rounded-full bg-neutral-100 px-2.5 py-1">Gastronomique</span></div>
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-full bg-[#E10A2B] text-white py-2.5 text-sm font-semibold shadow-sm"><CalendarDays className="size-4" /> Réserver</div>
         </div>
       </div>
     </div>
@@ -64,7 +71,7 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
   useLayoutEffect(() => {
     if (started.current || pathname?.startsWith("/admin") || pathname === "/login") return
     started.current = true
-    try { if (localStorage.getItem(WELCOME_KEY) === "1") { setPhase("done"); return } } catch { /* Storage may be disabled. */ }
+    // Always open splash & welcome on every load for testing (restore WELCOME_KEY check when done)
     let prefersReduced = false
     try { prefersReduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches } catch { /* Ignore matchMedia errors. */ }
     setPhase(prefersReduced ? "intro" : "splash")
@@ -86,7 +93,6 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
   useEffect(() => { if (active) dialogRef.current?.focus() }, [active, phase, step])
 
   const complete = () => {
-    try { localStorage.setItem(WELCOME_KEY, "1") } catch { /* Completion still applies in this session. */ }
     setPhase("done")
   }
   const go = (next: number) => {
@@ -112,7 +118,7 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
       }}>
         <AnimatePresence mode="wait" initial={false}>
           {phase === "splash" ? <motion.div key="splash" className="welcome-splash" exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            <video src="/life-splash.mp4" autoPlay muted playsInline preload="auto" onEnded={() => setPhase("intro")} onError={() => setPhase("intro")} className="absolute inset-0 w-full h-full object-contain" aria-label="Animation de bienvenue Life" />
+            <video src="/life-splash.mp4" autoPlay muted playsInline preload="auto" onEnded={() => setPhase("intro")} onError={() => setPhase("intro")} className="absolute inset-x-0 top-0 w-full h-[112%] object-cover object-top origin-top scale-[1.06]" aria-label="Animation de bienvenue Life" />
             <button type="button" onClick={() => setPhase("intro")} className="absolute bottom-7 right-6 rounded-full bg-white/80 text-black px-4 py-2 text-xs font-semibold backdrop-blur-md">Passer l’intro</button>
           </motion.div> : <motion.div key="intro" className="welcome-intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : 0.3 }}>
             <div className="welcome-panel">
