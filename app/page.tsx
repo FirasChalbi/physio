@@ -270,9 +270,13 @@ export default function HomePage() {
     if (rail) rail.scrollBy({ left: direction * rail.clientWidth, behavior: reduceMotion ? "instant" : "smooth" })
   }
 
-  const newMerchants = useMemo(() => [...activeMerchants].sort((a, b) => {
-    return Number(Boolean(b.videoUrl)) - Number(Boolean(a.videoUrl)) || (b.rating || parseFloat(b.average_rating || "0")) - (a.rating || parseFloat(a.average_rating || "0"))
-  }).slice(0, 8), [activeMerchants])
+  const videoMerchants = useMemo(() => {
+    const order = ["la-trattoria-le-plessis-robinson", "levaldaoste-vaires-sur-marne"]
+    const bySlug = order
+      .map((slug) => activeMerchants.find((m) => m.slug === slug && Boolean(m.videoUrl)))
+      .filter((m): m is Merchant => Boolean(m))
+    return bySlug
+  }, [activeMerchants])
 
   // Recommendations & popular
   const recMerchants = useMemo(
@@ -590,10 +594,10 @@ export default function HomePage() {
           </Link>
         </section>
 
-        {!loading && newMerchants.some(merchant => Boolean(merchant.videoUrl)) && <section className="px-3 sm:px-4 lg:px-0 mb-8 lg:mb-14">
+        {!loading && videoMerchants.length > 0 && <section className="px-3 sm:px-4 lg:px-0 mb-8 lg:mb-14">
           <h2 className="text-lg sm:text-xl font-extrabold tracking-tight" style={{ color: "var(--text-primary)" }}>Nouveautés sur Life</h2>
           <p className="mt-1 mb-4 text-xs sm:text-sm" style={{ color: "var(--text-secondary)" }}>On visite pour vous les adresses les mieux notées de l’application.</p>
-          <VideoSlider merchants={newMerchants} favorites={favorites} onToggleFav={toggleFav} />
+          <VideoSlider merchants={videoMerchants} favorites={favorites} onToggleFav={toggleFav} />
         </section>}
 
         {/* ═══════════ NOS RECOMMANDATIONS ═══════════ */}
