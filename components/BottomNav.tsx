@@ -49,13 +49,13 @@ export default function BottomNav() {
                             key={href}
                             href={href}
                             aria-current={active ? "page" : undefined}
-                            className="relative flex flex-col items-center gap-1 px-1 py-1 min-h-11 transition-colors"
+                            className={`relative flex flex-col items-center gap-1 px-1 py-1 min-h-11 transition-colors ${href === "/map" ? "-mt-5" : ""}`}
                         >
-                            <Icon
+                            {href === "/map" ? <span className="flex size-12 shrink-0 items-center justify-center rounded-full text-white shadow-lg" style={{ background: active ? "linear-gradient(135deg,#CC2444,#AA1D38)" : "linear-gradient(135deg,#FF2D55,#CC2444)", boxShadow: "0 4px 20px rgba(255,45,85,.3)" }}><Map className="size-6" strokeWidth={2} /></span> : <Icon
                                 className={`w-6 h-6 transition-colors ${active ? "text-[#E10A2B]" : "text-[#111216] dark:text-[#E0E0E5]"}`}
                                 fill={active && href === "/" ? "#E10A2B" : active && href === "/favoris" ? "#E10A2B" : "none"}
                                 strokeWidth={active ? 2.2 : 1.8}
-                            />
+                            />}
                             <span
                                 className={`text-[10.5px] leading-none transition-colors ${
                                     active

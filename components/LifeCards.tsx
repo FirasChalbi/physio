@@ -23,6 +23,10 @@ function formatRating(val?: number | string) {
   return n.toFixed(1).replace(".", ",")
 }
 
+function formatPrice(price: number) {
+  return price.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(price) ? 0 : 2, maximumFractionDigits: 2 })
+}
+
 function shortCategory(label: string) {
   if (/restau|gastronom|bistro|brasserie/i.test(label)) return "Restaurant"
   if (/hébergement insolite|cabane/i.test(label)) return "Séjour insolite"
@@ -33,6 +37,7 @@ export interface MerchantCardData {
   _id: string
   name: string
   slug: string
+  tag?: string
   logo?: string
   coverImage?: string
   city?: string
@@ -104,6 +109,7 @@ export function MerchantDealCard({
         {onToggleFav && (
           <AnimatedHeart className="absolute top-1.5 right-1.5 z-10" isLiked={Boolean(isFavorite)} onClick={() => onToggleFav(merchant.slug)} />
         )}
+        {merchant.tag && <span className="absolute top-1.5 left-1.5 z-10 max-w-[75%] rounded-full bg-white/95 px-2 py-1 text-[9px] sm:text-xs font-bold leading-tight text-[#E10A2B] shadow-sm">{merchant.tag}</span>}
 
         {/* Bottom-left crimson category pill badge */}
         <span className="absolute bottom-1.5 left-1.5 lg:bottom-3 lg:left-3 z-10 inline-flex items-center gap-1 px-1.5 py-0.5 lg:px-2.5 lg:py-1 rounded-full text-[8px] sm:text-[10px] lg:text-xs font-medium leading-tight text-white bg-[#E10A2B] max-w-[85%]">
@@ -140,7 +146,7 @@ export function MerchantDealCard({
           </div>
 
           {typeof fromPrice === "number" ? (
-            <span className="text-[9px] shrink-0" style={{ color: "var(--text-secondary)" }}>Dès <strong className="text-[16px] sm:text-lg font-extrabold leading-none text-[#E10A2B]">{fromPrice.toLocaleString("fr-FR")} €</strong></span>
+            <span className="text-[9px] shrink-0" style={{ color: "var(--text-secondary)" }}>Dès <strong className="text-[16px] sm:text-lg font-extrabold leading-none text-[#E10A2B]">{formatPrice(fromPrice)} €</strong></span>
           ) : maxDiscount && maxDiscount > 0 ? (
             <span className="text-xs font-extrabold text-[#E10A2B] shrink-0">
               -{maxDiscount}%
@@ -269,7 +275,7 @@ export function OfferDealCard({
           <div className="flex items-baseline gap-1 shrink-0">
             <span className="text-[9px]" style={{ color: "var(--text-secondary)" }}>Dès</span>
             <span className="text-[16px] sm:text-lg leading-none font-extrabold text-[#E10A2B]">
-              {offer.dealPrice} €
+              {formatPrice(offer.dealPrice)} €
             </span>
           </div>
         </div>

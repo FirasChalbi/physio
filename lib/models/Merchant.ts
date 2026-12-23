@@ -30,6 +30,7 @@ export interface IMerchant {
   _id?: string
   name: string
   slug: string
+  tag?: string
   logo?: string
   coverImage?: string
   description?: string
@@ -105,6 +106,7 @@ const ServiceItemSchema = new Schema({
 const MerchantSchema = new Schema<IMerchant>({
   name: { type: String, required: true },
   slug: { type: String, required: true, unique: true },
+  tag: { type: String },
   logo: { type: String },
   coverImage: { type: String },
   description: { type: String },

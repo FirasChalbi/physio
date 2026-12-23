@@ -2,14 +2,14 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import MerchantClient, { Merchant, Offer } from "./MerchantClient"
-
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
+import connectDB from "@/lib/mongodb"
+import { getMerchantModel, getOfferModel } from "@/lib/models"
 
 async function getMerchant(slug: string): Promise<Merchant | null> {
   try {
-    const res = await fetch(`${BASE_URL}/api/merchants`, { next: { revalidate: 60 } })
-    const data = await res.json()
-    return (Array.isArray(data) ? data : []).find((m: Merchant) => m.slug === slug) || null
+    await connectDB()
+    const merchant = await getMerchantModel().findOne({ slug }).lean()
+    return merchant ? JSON.parse(JSON.stringify(merchant)) : null
   } catch {
     return null
   }
@@ -17,9 +17,9 @@ async function getMerchant(slug: string): Promise<Merchant | null> {
 
 async function getOffers(merchantId: string): Promise<Offer[]> {
   try {
-    const res = await fetch(`${BASE_URL}/api/offers?status=active`, { next: { revalidate: 60 } })
-    const data = await res.json()
-    return (Array.isArray(data) ? data : []).filter((o: Offer) => o.merchantId === merchantId)
+    await connectDB()
+    const offers = await getOfferModel().find({ merchantId, status: "active" }).sort({ createdAt: -1 }).lean()
+    return JSON.parse(JSON.stringify(offers))
   } catch {
     return []
   }

@@ -39,7 +39,7 @@ export type Merchant = {
   average_rating?: string; review_count?: string
   latitude?: string; longitude?: string; google_maps_url?: string
   categories?: string[]; opening_hours?: Record<string, string>
-  images?: string[]; videoUrl?: string; user_reviews?: MerchantReview[]
+  images?: string[]; videoUrl?: string; user_reviews?: MerchantReview[]; tag?: string
   social_media?: Record<string, string>
   menu?: MenuItem[]; services?: ServiceItem[]
   loyalClients?: number;
@@ -370,6 +370,7 @@ export default function MerchantClient({ merchant, offers }: Props) {
                   <h1 className="text-3xl font-bold text-white tracking-tight leading-none">{merchant.name}</h1>
                   {merchant.verified && <BadgeCheck className="w-6 h-6 text-cyan-400 shrink-0" />}
                 </div>
+                {merchant.tag && <span className="inline-flex mt-2 rounded-full bg-[#FFF0F2] px-3 py-1 text-xs font-bold text-[#E10A2B]">{merchant.tag}</span>}
                 {(merchant.municipality || merchant.city) && (
                   <div className="flex items-center gap-1.5 mt-2">
                     <MapPin className="w-3.5 h-3.5 text-[#FF2D55]" />
@@ -404,6 +405,7 @@ export default function MerchantClient({ merchant, offers }: Props) {
                 <h1 className="text-2xl font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>{merchant.name}</h1>
                 {merchant.verified && <BadgeCheck className="w-5.5 h-5.5 text-white fill-blue-500 shrink-0" />}
               </div>
+              {merchant.tag && <span className="inline-flex mt-1 rounded-full bg-[#FFF0F2] px-2 py-1 text-[11px] font-bold text-[#E10A2B]">{merchant.tag}</span>}
               {(() => {
                 const parts = [
                   merchant.search_job,
@@ -875,6 +877,15 @@ export default function MerchantClient({ merchant, offers }: Props) {
       )}
 
       {/* ══ VIDÉO ══ */}
+      {!merchant.videoUrl && merchant.social_media?.['vidéo'] && (
+        <section className="mb-8">
+          <h2 className="text-base md:text-lg font-bold mb-3" style={{ color: 'var(--text-primary)' }}>Découvrez en vidéo</h2>
+          <a href={merchant.social_media['vidéo']} target="_blank" rel="noopener noreferrer" className="group relative flex min-h-40 items-center justify-center overflow-hidden rounded-2xl bg-neutral-900 text-white">
+            {merchant.coverImage && <img src={merchant.coverImage} alt="" className="absolute inset-0 size-full object-cover opacity-55" />}
+            <span className="relative flex items-center gap-2 rounded-full bg-white px-4 py-3 font-semibold text-[#E10A2B]"><Play className="size-4 fill-current" /> Voir la vidéo <ExternalLink className="size-3.5" /></span>
+          </a>
+        </section>
+      )}
       {merchant.videoUrl && (
         <section className="mb-8">
           <h2 className="text-base md:text-lg font-bold mb-3" style={{ color: 'var(--text-primary)' }}>Vidéo</h2>
@@ -1039,12 +1050,21 @@ export default function MerchantClient({ merchant, offers }: Props) {
       })()}
 
       {/* ══ USER REVIEWS ══ */}
+      {merchant.google_maps_url && !merchant.user_reviews?.length && Number(reviewCount) > 0 && (
+        <section className="mb-8">
+          <h2 className="text-base md:text-lg font-bold mb-3" style={{ color: 'var(--text-primary)' }}>Avis clients</h2>
+          <a href={merchant.google_maps_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-3 rounded-2xl border p-4" style={{ borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}>
+            <span>Voir les {reviewCount} avis sur Google</span><ExternalLink className="size-4 text-[#E10A2B]" />
+          </a>
+        </section>
+      )}
       {merchant.user_reviews && merchant.user_reviews.length > 0 && (
         <section className="mb-8">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-base md:text-lg font-bold" style={{ color: 'var(--text-primary)' }}>
-              Avis clients <span className="font-normal text-sm" style={{ color: 'var(--text-primary)' }}>({merchant.user_reviews.length})</span>
+              Avis clients <span className="font-normal text-sm" style={{ color: 'var(--text-primary)' }}>({reviewCount})</span>
             </h2>
+            {merchant.google_maps_url && <a href={merchant.google_maps_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#E10A2B]">Voir sur Google <ExternalLink className="size-3" /></a>}
           </div>
           {/* Mobile — horizontal scroll */}
           <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide md:hidden">
@@ -1096,7 +1116,7 @@ export default function MerchantClient({ merchant, offers }: Props) {
                   <StarRow rating={numRating} size={13} />
                   <span className="text-[11px] text-[#6a6a80] mt-1">{reviewCount} avis</span>
                 </div>
-                <div className="flex-1 space-y-1.5">
+                {Number(reviewCount) <= merchant.user_reviews.length && <div className="flex-1 space-y-1.5">
                   {[5, 4, 3, 2, 1].map(star => {
                     const count = merchant.user_reviews!.filter(r => parseInt(r.rating) === star).length
                     const pct = merchant.user_reviews!.length > 0 ? (count / merchant.user_reviews!.length) * 100 : 0
@@ -1109,7 +1129,8 @@ export default function MerchantClient({ merchant, offers }: Props) {
                       </div>
                     )
                   })}
-                </div>
+                </div>}
+                {Number(reviewCount) > merchant.user_reviews.length && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{merchant.user_reviews.length} avis présentés sur {reviewCount}</p>}
               </div>
             )}
             <div className="grid md:grid-cols-2 gap-4">

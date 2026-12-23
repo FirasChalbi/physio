@@ -2,23 +2,14 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import OfferClient, { Offer, Merchant, Review } from "./OfferClient"
-
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
+import connectDB from "@/lib/mongodb"
+import { getMerchantModel, getOfferModel, getReviewModel } from "@/lib/models"
 
 async function getOffer(slug: string): Promise<Offer | null> {
     try {
-        // Try active offers first
-        const res = await fetch(`${BASE_URL}/api/offers?status=active`, { next: { revalidate: 60 } })
-        const data = await res.json()
-        const allOffers: Offer[] = Array.isArray(data) ? data : []
-        let offer = allOffers.find(o => o.slug === slug)
-        if (!offer) {
-            // Fallback: all offers (for admin preview / draft)
-            const allRes = await fetch(`${BASE_URL}/api/offers`, { next: { revalidate: 60 } })
-            const allData = await allRes.json()
-            offer = (Array.isArray(allData) ? allData : []).find(o => o.slug === slug)
-        }
-        return offer || null
+        await connectDB()
+        const offer = await getOfferModel().findOne({ slug }).lean()
+        return offer ? JSON.parse(JSON.stringify(offer)) : null
     } catch {
         return null
     }
@@ -26,9 +17,9 @@ async function getOffer(slug: string): Promise<Offer | null> {
 
 async function getMerchant(merchantId: string): Promise<Merchant | null> {
     try {
-        const res = await fetch(`${BASE_URL}/api/merchants`, { next: { revalidate: 60 } })
-        const data = await res.json()
-        return (Array.isArray(data) ? data : []).find((m: Merchant) => m._id === merchantId) || null
+        await connectDB()
+        const merchant = await getMerchantModel().findById(merchantId).lean()
+        return merchant ? JSON.parse(JSON.stringify(merchant)) : null
     } catch {
         return null
     }
@@ -36,9 +27,9 @@ async function getMerchant(merchantId: string): Promise<Merchant | null> {
 
 async function getReviews(offerId: string): Promise<Review[]> {
     try {
-        const res = await fetch(`${BASE_URL}/api/reviews?offerId=${offerId}`, { next: { revalidate: 60 } })
-        const data = await res.json()
-        return Array.isArray(data) ? data : []
+        await connectDB()
+        const reviews = await getReviewModel().find({ offerId }).sort({ createdAt: -1 }).lean()
+        return JSON.parse(JSON.stringify(reviews))
     } catch {
         return []
     }

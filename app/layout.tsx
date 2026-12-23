@@ -3,6 +3,7 @@ import { Inter, Fredoka } from "next/font/google";
 import Script from "next/script";
 import { Providers } from "./providers";
 import BottomNav from "@/components/BottomNav";
+import WelcomeExperience from "@/components/WelcomeExperience";
 import "./globals.css";
 
 const inter = Inter({
@@ -66,8 +67,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         </noscript>
 
         <Providers>
-          {children}
-          <BottomNav />
+          <WelcomeExperience>
+            {children}
+            <BottomNav />
+          </WelcomeExperience>
         </Providers>
 
         {/* Umami Analytics */}

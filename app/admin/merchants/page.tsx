@@ -6,7 +6,7 @@ import ImageUpload, { MultiImageUpload } from "@/components/ImageUpload"
 type MenuItem = { name: string; price: number; description?: string; category?: string }
 type ServiceItem = { name: string; price: number; duration?: string; description?: string }
 type Merchant = {
-    _id: string; name: string; slug: string; logo?: string; coverImage?: string; description?: string; about?: string;
+    _id: string; name: string; slug: string; tag?: string; logo?: string; coverImage?: string; description?: string; about?: string;
     city?: string; address?: string; full_address?: string; street?: string; municipality?: string;
     phone?: string; email?: string; website?: string; domain?: string;
     verified: boolean; active: boolean; rating?: number; reviewCount?: number;
@@ -17,7 +17,7 @@ type Merchant = {
 }
 
 const emptyForm = () => ({
-    name: '', slug: '', logo: '', coverImage: '', description: '', about: '',
+    name: '', slug: '', tag: '', logo: '', coverImage: '', description: '', about: '',
     city: '', address: '', full_address: '', street: '', municipality: '',
     phone: '', email: '', website: '', domain: '',
     verified: false, active: true, rank: 999,
@@ -45,7 +45,7 @@ export default function MerchantsPage() {
     const openEdit = (m: Merchant) => {
         setEditing(m)
         setForm({
-            name: m.name, slug: m.slug, logo: m.logo || '', coverImage: m.coverImage || '',
+            name: m.name, slug: m.slug, tag: m.tag || '', logo: m.logo || '', coverImage: m.coverImage || '',
             description: m.description || '', about: m.about || '',
             city: m.city || '', address: m.address || '', full_address: m.full_address || '',
             street: m.street || '', municipality: m.municipality || '',
@@ -65,7 +65,7 @@ export default function MerchantsPage() {
         try { if (form.opening_hours_text) opening_hours = JSON.parse(form.opening_hours_text) } catch {}
         try { if (form.social_media_text) social_media = JSON.parse(form.social_media_text) } catch {}
         const body: any = {
-            name: form.name, slug: form.slug, logo: form.logo, coverImage: form.coverImage,
+            name: form.name, slug: form.slug, tag: form.tag, logo: form.logo, coverImage: form.coverImage,
             description: form.description, about: form.about,
             city: form.city, address: form.address, full_address: form.full_address,
             street: form.street, municipality: form.municipality,
@@ -147,6 +147,7 @@ export default function MerchantsPage() {
                                     <div><Lb>Domaine</Lb><input value={form.domain} onChange={e => setForm({ ...form, domain: e.target.value })} className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
                                 </div>
                                 <div><Lb>Catégories (virgule)</Lb><input value={form.categories} onChange={e => setForm({ ...form, categories: e.target.value })} placeholder="Restaurant, Bar, Spa" className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
+                                <div><Lb>Badge</Lb><input value={form.tag} onChange={e => setForm({ ...form, tag: e.target.value })} placeholder="Nouvelle pépite à Rambouillet" className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
                                 <div className="flex gap-6">
                                     <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.verified} onChange={e => setForm({ ...form, verified: e.target.checked })} className="rounded accent-cyan-500" /><span className="text-sm text-[#a0a0b8]">Vérifié</span></label>
                                     <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} className="rounded accent-emerald-500" /><span className="text-sm text-[#a0a0b8]">Actif</span></label>

@@ -459,7 +459,7 @@ export default function HomePage() {
           {/* City filter pills */}
           <div className="flex gap-1.5 lg:gap-2 overflow-x-auto pb-2.5 lg:pb-5 scrollbar-hide -mx-3 px-3 sm:mx-0 sm:px-0">
             <button
-              onClick={() => setActiveCity("all")}
+              onClick={() => selectHeroCity(REGION)}
               className={`shrink-0 px-3 py-1.5 lg:px-4 lg:py-2 rounded-full text-[11px] sm:text-sm font-semibold transition-all ${
                 activeCity === "all"
                   ? "bg-[#E10A2B] text-white shadow-sm"
@@ -478,7 +478,7 @@ export default function HomePage() {
               return (
                 <button
                   key={city.slug}
-                  onClick={() => setActiveCity(city.slug)}
+                  onClick={() => selectHeroCity(city.name)}
                   className={`shrink-0 px-3 py-1.5 lg:px-4 lg:py-2 rounded-full text-[11px] sm:text-sm font-semibold transition-all ${
                     active
                       ? "bg-[#E10A2B] text-white shadow-sm"
@@ -527,7 +527,7 @@ export default function HomePage() {
                 Aucune adresse trouvée dans cette ville pour le moment.
               </p>
               <button
-                onClick={() => setActiveCity("all")}
+                onClick={() => selectHeroCity(REGION)}
                 className="mt-2 text-xs font-bold text-[#E10A2B] hover:underline"
               >
                 Voir toutes les villes

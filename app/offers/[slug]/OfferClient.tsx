@@ -183,7 +183,7 @@ export default function OfferClient({ offer, merchant, reviews }: Props) {
                     {/* Discount badge */}
                     <div className="absolute top-20 left-4">
                         <span className="px-3.5 py-1.5 rounded-full text-sm font-bold text-white" style={{ background: "rgba(255, 45, 85, 0.9)" }}>
-                            -{offer.discountPercent}%
+                            {offer.discountPercent > 0 ? `-${offer.discountPercent}%` : 'Bon plan'}
                         </span>
                     </div>
                 </div>
@@ -259,7 +259,7 @@ export default function OfferClient({ offer, merchant, reviews }: Props) {
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-xs text-[#FF2D55] font-semibold mb-0.5">Offre exclusive</p>
-                            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>-{offer.discountPercent}% · {offer.dealPrice} € au lieu de {offer.originalPrice} €</p>
+                            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{offer.discountPercent > 0 ? `-${offer.discountPercent}% · ${offer.dealPrice.toLocaleString('fr-FR')} € au lieu de ${offer.originalPrice.toLocaleString('fr-FR')} €` : `${offer.dealPrice.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €`}</p>
                             {endDateStr && <p className="text-xs text-[#6a6a80] mt-0.5">Valable jusqu&apos;au {endDateStr}</p>}
                             {offer.perks && offer.perks.length > 0 && (
                                 <div className="mt-4 pt-3.5 border-t" style={{ borderColor: "rgba(16, 185, 129, 0.12)" }}>
