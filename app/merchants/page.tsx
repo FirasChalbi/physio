@@ -7,7 +7,7 @@ import { Search, SlidersHorizontal, X, Store } from "lucide-react"
 import SiteHeader from "@/components/SiteHeader"
 import Footer from "@/components/Footer"
 import { MerchantDealCard, type MerchantCardData, type OfferCardData } from "@/components/LifeCards"
-import { matchesCategory, matchesSearch, matchesSearchCategory, restaurantFirst, merchantPriority, uniqueCategories, categoryKey } from "@/lib/category-match"
+import { matchesCategory, matchesSearch, matchesSearchCategory, restaurantFirst, shuffleFeaturedMerchants, uniqueCategories, categoryKey } from "@/lib/category-match"
 
 type Category = { _id: string; name: string; slug: string }
 type Merchant = MerchantCardData & { active?: boolean }
@@ -54,7 +54,7 @@ function MerchantsContent() {
       .then(([cats, merch, offs]) => {
         const catArr: Category[] = Array.isArray(cats) ? cats : []
         setCategories(restaurantFirst(catArr))
-        setMerchants(Array.isArray(merch) ? merch : [])
+        setMerchants(Array.isArray(merch) ? shuffleFeaturedMerchants<Merchant>(merch) : [])
         setOffers(Array.isArray(offs) ? offs : [])
         const slugParam = searchParams.get("category")
         if (slugParam) {
@@ -69,7 +69,7 @@ function MerchantsContent() {
     setFavorites(new Set(favs))
   }, [])
 
-  const selectedCategory = categories.find((c) => c.slug === selCat)
+  const selectedCategory = categories.find((c) => c.slug === selCat || (selCat === "sejours" && c.slug === "hotels"))
   const selCatName = selectedCategory?.name || selCat
 
   useEffect(() => {
@@ -129,9 +129,6 @@ function MerchantsContent() {
         (b.rating || parseFloat(b.average_rating || "0") || 0) -
         (a.rating || parseFloat(a.average_rating || "0") || 0)
     )
-  } else {
-    const featuredIds = new Set(offers.filter(o => o.featured).map(o => o.merchantId))
-    filtered = [...filtered].sort((a, b) => merchantPriority(a, featuredIds, a._id) - merchantPriority(b, featuredIds, b._id) || a.name.localeCompare(b.name))
   }
 
   const activeFilters = [selCat, selCity, sortBy].filter(Boolean).length

@@ -2,17 +2,18 @@
 "use client"
 
 import Link from "next/link"
-import { Star, Ticket, Tag } from "lucide-react"
-import { RestaurantIcon, HotelIcon, CafeIcon, LotusIcon } from "@/components/LifeIcons"
+import { Star, Ticket, Tag, Heart, Martini } from "lucide-react"
+import { RestaurantIcon, HotelIcon, CafeIcon } from "@/components/LifeIcons"
 import ImageCarousel from "@/components/ImageCarousel"
 import AnimatedHeart from "@/components/AnimatedHeart"
 
 export function getCategoryIcon(label?: string) {
   const s = (label || "").toLowerCase()
   if (/restau|cuisine|gastronomie|bistro|pizza|burger/.test(s)) return RestaurantIcon
+  if (/nightlife|cocktail|\bbar\b|\bpub\b|discoth[èe]que/.test(s)) return Martini
   if (/h[ôo]tel|s[ée]jour|h[ée]berg|cabane|nuit/.test(s)) return HotelIcon
   if (/caf[ée]|salon|brunch|boulanger|p[âa]tisser/.test(s)) return CafeIcon
-  if (/spa|bien-[êe]tre|beaut[ée]|sant[ée]|massage|soin|coiff/.test(s)) return LotusIcon
+  if (/spa|bien-[êe]tre|beaut[ée]|sant[ée]|massage|soin|coiff/.test(s)) return Heart
   if (/loisir|sortie|activit[ée]|famille|sport|fitness/.test(s)) return Ticket
   return Tag
 }
@@ -50,7 +51,6 @@ export interface MerchantCardData {
   reviewCount?: number
   average_rating?: string
   review_count?: string
-  rank?: number
   featured?: boolean
   videoUrl?: string
   viewCount?: number

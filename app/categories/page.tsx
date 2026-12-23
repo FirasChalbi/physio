@@ -41,10 +41,10 @@ export default async function CategoriesPage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {uniqueCategories(categories).map((category) => (
+          {[{ name: "Bons plans", slug: "bons-plans", description: "Découvrez les offres près de chez vous." }, ...uniqueCategories(categories).filter(category => category.slug !== "bons-plans")].map((category) => (
             <Link
               key={category.slug}
-              href={`/categories/${encodeURIComponent(category.slug)}`}
+              href={category.slug === "bons-plans" ? "/offers" : `/categories/${encodeURIComponent(category.slug)}`}
               className="group rounded-2xl border p-5 transition-all hover:-translate-y-0.5 hover:border-[#E10A2B]/35 hover:shadow-md flex flex-col"
               style={{
                 background: "var(--card)",

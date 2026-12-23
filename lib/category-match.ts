@@ -4,6 +4,7 @@ const groups = [
   /restau|gastronom|bistro|brasserie|pizza|cuisine/,
   /hotel|sejour|heberg|cabane|chambre|gite/,
   /cafe|coffee|brunch|salon de the|boulanger/,
+  /nightlife|\bbar\b|cocktail|\bpub\b|discotheque|boite de nuit|\bclub nocturne\b|\bnight.?club\b|concert/,
   /loisir|sortie|activit|evenement|cinema|parc|musee/,
   /bien.?etre|beaute|spa|massage|soin|coiff|esthet/,
 ]
@@ -45,10 +46,16 @@ export function matchesSearch(fields: (string | undefined)[], query: string) {
 
 export function matchesSearchCategory(labels: string[] | undefined, query: string) {
   const value = normalize(query)
-  return /^(restaurants?|hotels?|sejours?|cafes?|loisirs?|sorties?|bien[ -]etre|beaute|spa|activites?)$/.test(value) && matchesCategory(labels, value)
+  return /^(restaurants?|hotels?|sejours?|cafes?|nightlife|loisirs?|sorties?|bien[ -]etre|beaute|spa|activites?)$/.test(value) && matchesCategory(labels, value)
 }
 
-export function merchantPriority(merchant: { rank?: number; featured?: boolean }, featuredIds?: Set<string>, id?: string) {
-  if (merchant.featured || merchant.rank === 1 || (id && featuredIds?.has(id))) return 0
-  return merchant.rank === 2 ? 1 : 2
+export function shuffleFeaturedMerchants<T extends { featured?: boolean }>(merchants: readonly T[]): T[] {
+  const shuffled = [...merchants]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const merchant = shuffled[i]
+    shuffled[i] = shuffled[j]
+    shuffled[j] = merchant
+  }
+  return shuffled.sort((a, b) => Number(b.featured === true) - Number(a.featured === true))
 }

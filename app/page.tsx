@@ -16,7 +16,7 @@ import {
 import CategoryIcon from "@/components/CategoryIcon"
 import SiteHeader from "@/components/SiteHeader"
 import CityPicker from "@/components/CityPicker"
-import { merchantPriority, restaurantFirst, matchesCategory, matchesSearch, uniqueCategories, categoryKey } from "@/lib/category-match"
+import { shuffleFeaturedMerchants, restaurantFirst, matchesCategory, matchesSearch, uniqueCategories, categoryKey } from "@/lib/category-match"
 import VideoSlider from "@/components/VideoSlider"
 import Footer from "@/components/Footer"
 import {
@@ -28,7 +28,7 @@ import {
 
 type Category = { _id: string; name: string; slug: string; icon?: string }
 type Offer = OfferCardData & { featured?: boolean }
-type Merchant = MerchantCardData & { verified?: boolean; active?: boolean; rank?: number; user_reviews?: { reviewer_photo?: string }[] }
+type Merchant = MerchantCardData & { verified?: boolean; active?: boolean; user_reviews?: { reviewer_photo?: string }[] }
 
 const CITIES = [
   { name: "Plaisir", slug: "plaisir" },
@@ -42,9 +42,10 @@ const REGION = "Île-de-France"
 const DEFAULT_HERO_IMAGE = "/life-terrace.webp"
 
 const QUICK_CATEGORIES = [
+  { name: "Bons plans", href: "/offers" },
   { name: "Restaurants", href: "/merchants?category=restaurant" },
-  { name: "Hôtels", href: "/merchants?category=sejours" },
-  { name: "Cafés", href: "/merchants?category=cafe" },
+  { name: "Séjours", href: "/merchants?category=hotels" },
+  { name: "Nightlife", href: "/merchants?category=nightlife" },
   { name: "Loisirs", href: "/merchants?category=loisirs" },
   { name: "Bien-être", href: "/merchants?category=bien-etre" },
   { name: "Autres", href: "/categories" },
@@ -113,7 +114,7 @@ export default function HomePage() {
       .then(([cats, offs, merch]) => {
         setCategories(Array.isArray(cats) ? restaurantFirst(cats) : [])
         setOffers(Array.isArray(offs) ? offs : [])
-        setMerchants(Array.isArray(merch) ? merch : [])
+        setMerchants(Array.isArray(merch) ? shuffleFeaturedMerchants<Merchant>(merch) : [])
         setLoading(false)
       })
       .catch(() => setLoading(false))
@@ -209,8 +210,8 @@ export default function HomePage() {
   const cityHeroImages = useMemo(() => {
     if (heroCity === REGION) return [DEFAULT_HERO_IMAGE]
     const local = activeMerchants.filter(merchant => matchesSearch([merchant.city, merchant.municipality], heroCity))
-    const ranked = [...local].sort((a, b) => Number(matchesCategory(b.categories, "restaurant")) - Number(matchesCategory(a.categories, "restaurant")) || merchantPriority(a) - merchantPriority(b))
-    return [...new Set([...ranked.flatMap(merchant => [merchant.coverImage, ...(merchant.images || []).slice(0, 2)]).filter((src): src is string => Boolean(src)), DEFAULT_HERO_IMAGE])]
+    const restaurantsFirst = [...local].sort((a, b) => Number(matchesCategory(b.categories, "restaurant")) - Number(matchesCategory(a.categories, "restaurant")))
+    return [...new Set([...restaurantsFirst.flatMap(merchant => [merchant.coverImage, ...(merchant.images || []).slice(0, 2)]).filter((src): src is string => Boolean(src)), DEFAULT_HERO_IMAGE])]
   }, [activeMerchants, heroCity])
 
   useEffect(() => {
@@ -235,7 +236,6 @@ export default function HomePage() {
 
   // Filtered nearby merchants
   const activeCityData = CITIES.find((c) => c.slug === activeCity)
-  const featuredIds = useMemo(() => new Set(offers.filter(offer => offer.featured).map(offer => offer.merchantId)), [offers])
   const nearbyMerchants = useMemo(() => {
     const base =
       activeCity === "all"
@@ -243,8 +243,8 @@ export default function HomePage() {
         : activeMerchants.filter((m) => {
             return Boolean(activeCityData && matchesSearch([m.city, m.municipality], activeCityData.name))
           })
-    return base.sort((a, b) => merchantPriority(a, featuredIds, a._id) - merchantPriority(b, featuredIds, b._id)).slice(0, 15)
-  }, [activeMerchants, activeCity, activeCityData, featuredIds])
+    return base.slice(0, 15)
+  }, [activeMerchants, activeCity, activeCityData])
 
   const updateNearbyScroll = () => {
     const rail = nearbyRailRef.current
@@ -278,20 +278,18 @@ export default function HomePage() {
 
   // Recommendations & popular
   const recMerchants = useMemo(
-    () => activeMerchants.filter((m) => m.rank === 1).slice(0, 8),
+    () => activeMerchants.filter((m) => m.featured === true).slice(0, 8),
     [activeMerchants]
   )
   const popularMerchants = useMemo(() => {
-    const ranked = activeMerchants.filter((m) => m.rank === 2)
-    if (ranked.length >= 4) return ranked.slice(0, 8)
-    const byReviews = [...activeMerchants]
-      .filter((m) => m.rank !== 1)
+    const popular = activeMerchants
+      .filter((m) => m.featured !== true)
       .sort(
         (a, b) =>
           (parseInt(b.review_count || "0") || b.reviewCount || 0) -
           (parseInt(a.review_count || "0") || a.reviewCount || 0)
-      )
-    return [...ranked, ...byReviews.filter((m) => !ranked.some((r) => r._id === m._id))].slice(0, 8)
+      ).slice(0, 16)
+    return shuffleFeaturedMerchants(popular).slice(0, 8)
   }, [activeMerchants])
 
   // Category tab offers
@@ -437,8 +435,8 @@ export default function HomePage() {
         </div>
 
         {/* ═══════════ CATEGORY ICON TILES ROW ═══════════ */}
-        <section className="px-3 sm:px-4 pt-3 pb-3 lg:px-0 lg:pt-5 lg:pb-7">
-          <div className="grid grid-cols-6 gap-2 sm:gap-3.5 md:gap-5 lg:gap-3 max-w-4xl lg:max-w-none mx-auto">
+        <section className="px-3 sm:px-4 pt-3 pb-3 lg:px-0 lg:pt-5 lg:pb-7 overflow-x-auto scrollbar-hide">
+          <div className="grid grid-cols-7 min-w-[365px] gap-1 sm:gap-3.5 md:gap-5 lg:gap-3 max-w-4xl lg:max-w-none mx-auto">
             {QUICK_CATEGORIES.map(({ name, href }) => (
               <Link
                 key={name}
@@ -446,7 +444,7 @@ export default function HomePage() {
                 className="group flex flex-col items-center justify-center gap-1.5 lg:gap-2 rounded-2xl bg-[#FFF4F5] dark:bg-[#E10A2B]/15 min-h-[62px] lg:min-h-[84px] px-0.5 py-2 lg:py-3 transition-all active:scale-95 lg:hover:-translate-y-0.5 lg:hover:bg-[#FFE6EA] dark:lg:hover:bg-[#E10A2B]/25"
               >
                 <div className="flex items-center justify-center">
-                  <CategoryIcon label={name} className="size-10 sm:size-12 lg:size-14" />
+                  <CategoryIcon label={name} className="size-9 sm:size-12 lg:size-14" />
                 </div>
                 <span
                   className="text-[9px] sm:text-xs lg:text-sm lg:font-semibold font-medium text-center leading-tight line-clamp-1"

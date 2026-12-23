@@ -9,7 +9,7 @@ import SiteHeader from "@/components/SiteHeader"
 import Footer from "@/components/Footer"
 import SearchAutocomplete from "@/components/SearchAutocomplete"
 import { MerchantDealCard, OfferDealCard, type MerchantCardData, type OfferCardData } from "@/components/LifeCards"
-import { matchesSearch, matchesSearchCategory, merchantPriority } from "@/lib/category-match"
+import { matchesSearch, matchesSearchCategory, shuffleFeaturedMerchants } from "@/lib/category-match"
 
 function SearchContent() {
   const searchParams = useSearchParams()
@@ -43,8 +43,7 @@ function SearchContent() {
         const all: MerchantCardData[] = Array.isArray(merchantData) ? merchantData.filter(m => m.active !== false) : []
         const allOffers: (OfferCardData & { featured?: boolean })[] = Array.isArray(offerData) ? offerData : []
         const cats: { _id: string; name: string }[] = Array.isArray(categoryData) ? categoryData : []
-        const featured = new Set(allOffers.filter(o => o.featured).map(o => o.merchantId))
-        const merchantMatches = all.filter(m => matchesSearch([m.name, m.city, m.municipality, ...(m.categories || [])], q) || matchesSearchCategory(m.categories, q)).sort((a, b) => merchantPriority(a, featured, a._id) - merchantPriority(b, featured, b._id))
+        const merchantMatches = shuffleFeaturedMerchants(all.filter(m => matchesSearch([m.name, m.city, m.municipality, ...(m.categories || [])], q) || matchesSearchCategory(m.categories, q)))
         const offerMatches = allOffers.filter(o => {
           const merchant = all.find(m => m._id === o.merchantId)
           const cat = cats.find(c => c._id === o.categoryId)

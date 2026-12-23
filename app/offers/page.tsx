@@ -7,7 +7,7 @@ import Link from "next/link"
 import { Search, SlidersHorizontal, X, Tag, ArrowRight } from "lucide-react"
 import SiteHeader from "@/components/SiteHeader"
 import Footer from "@/components/Footer"
-import { matchesCategory, matchesSearch, restaurantFirst, merchantPriority, uniqueCategories, categoryKey } from "@/lib/category-match"
+import { matchesCategory, matchesSearch, restaurantFirst, shuffleFeaturedMerchants, uniqueCategories, categoryKey } from "@/lib/category-match"
 import {
   OfferDealCard,
   MerchantDealCard,
@@ -61,7 +61,7 @@ function OffersContent() {
         const catArr: Category[] = Array.isArray(cats) ? cats : []
         setCategories(restaurantFirst(catArr))
         setOffers(Array.isArray(offs) ? offs : [])
-        setMerchants(Array.isArray(merch) ? merch : [])
+        setMerchants(Array.isArray(merch) ? shuffleFeaturedMerchants<Merchant>(merch) : [])
         const slugParam = searchParams.get("category") || searchParams.get("cat")
         if (slugParam) {
           const found = catArr.find((c) => c.slug === slugParam || c._id === slugParam)
@@ -122,10 +122,9 @@ function OffersContent() {
   }
   if (searchParams.get("featured") === "1") filtered = filtered.filter((o) => o.featured)
 
-  const featuredIds = new Set(offers.filter(o => o.featured).map(o => o.merchantId))
   const categoryMerchants =
     selCat
-      ? merchants.filter((m) => m.active !== false && matchesCategory(m.categories, selectedCategory?.name || selCat) && (!selCity || matchesSearch([m.city, m.municipality], selCity)) && (!searchQ || matchesSearch([m.name, ...(m.categories || []), m.city], searchQ))).sort((a, b) => merchantPriority(a, featuredIds, a._id) - merchantPriority(b, featuredIds, b._id))
+      ? merchants.filter((m) => m.active !== false && matchesCategory(m.categories, selectedCategory?.name || selCat) && (!selCity || matchesSearch([m.city, m.municipality], selCity)) && (!searchQ || matchesSearch([m.name, ...(m.categories || []), m.city], searchQ)))
       : []
 
   filtered = [...filtered].sort((a, b) => {

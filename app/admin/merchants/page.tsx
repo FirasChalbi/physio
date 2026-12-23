@@ -11,7 +11,7 @@ type Merchant = {
     phone?: string; email?: string; website?: string; domain?: string;
     verified: boolean; active: boolean; rating?: number; reviewCount?: number;
     latitude?: string; longitude?: string; google_maps_url?: string;
-    categories?: string[]; rank?: number;
+    categories?: string[]; featured?: boolean;
     opening_hours?: Record<string, string>; social_media?: Record<string, string>;
     menu?: MenuItem[]; services?: ServiceItem[]; images?: string[]
 }
@@ -20,7 +20,7 @@ const emptyForm = () => ({
     name: '', slug: '', tag: '', logo: '', coverImage: '', description: '', about: '',
     city: '', address: '', full_address: '', street: '', municipality: '',
     phone: '', email: '', website: '', domain: '',
-    verified: false, active: true, rank: 999,
+    verified: false, active: true, featured: false,
     latitude: '', longitude: '', google_maps_url: '',
     categories: '',
     menu: [] as MenuItem[], services: [] as ServiceItem[], images: [] as string[],
@@ -50,7 +50,7 @@ export default function MerchantsPage() {
             city: m.city || '', address: m.address || '', full_address: m.full_address || '',
             street: m.street || '', municipality: m.municipality || '',
             phone: m.phone || '', email: m.email || '', website: m.website || '', domain: m.domain || '',
-            verified: m.verified, active: m.active, rank: m.rank ?? 999,
+            verified: m.verified, active: m.active, featured: m.featured === true,
             latitude: m.latitude || '', longitude: m.longitude || '', google_maps_url: m.google_maps_url || '',
             categories: m.categories?.join(', ') || '',
             menu: m.menu || [], services: m.services || [], images: m.images || [],
@@ -70,7 +70,7 @@ export default function MerchantsPage() {
             city: form.city, address: form.address, full_address: form.full_address,
             street: form.street, municipality: form.municipality,
             phone: form.phone, email: form.email, website: form.website, domain: form.domain,
-            verified: form.verified, active: form.active, rank: Number(form.rank) || 999,
+            verified: form.verified, active: form.active, featured: form.featured,
             latitude: form.latitude, longitude: form.longitude, google_maps_url: form.google_maps_url,
             categories: form.categories.split(',').map((s: string) => s.trim()).filter(Boolean),
             menu: form.menu, services: form.services, images: form.images,
@@ -108,7 +108,7 @@ export default function MerchantsPage() {
                         <tr key={m._id} className="table-row-hover border-b last:border-0" style={{ borderColor: 'rgba(255,255,255,0.04)' }}>
                             <td className="py-3.5 px-5"><div className="flex items-center gap-3">
                                 {m.logo ? <img src={m.logo} alt="" className="w-9 h-9 rounded-lg object-cover" /> : <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: 'rgba(139,92,246,0.1)' }}><Store className="w-4 h-4 text-violet-400" /></div>}
-                                <div><div className="flex items-center gap-1.5"><span className="text-sm font-medium text-white">{m.name}</span>{m.verified && <BadgeCheck className="w-4 h-4 text-cyan-400" />}</div><span className="text-xs text-[#6a6a80]">{m.categories?.join(', ') || m.slug}</span></div>
+                                <div><div className="flex items-center gap-1.5"><span className="text-sm font-medium text-white">{m.name}</span>{m.verified && <BadgeCheck className="w-4 h-4 text-cyan-400" />}{m.featured && <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400">À la une</span>}</div><span className="text-xs text-[#6a6a80]">{m.categories?.join(', ') || m.slug}</span></div>
                             </div></td>
                             <td className="py-3.5 px-5 hidden md:table-cell"><span className="flex items-center gap-1.5 text-sm text-[#a0a0b8]"><MapPin className="w-3.5 h-3.5" />{m.city || '—'}</span></td>
                             <td className="py-3.5 px-5 hidden lg:table-cell"><span className="text-sm text-amber-400">★ {m.rating?.toFixed(1) || '—'}</span><span className="text-xs text-[#6a6a80] ml-1">({m.reviewCount || 0})</span></td>
@@ -132,10 +132,7 @@ export default function MerchantsPage() {
                         <div className="space-y-4">
                             {tab === "info" && (<>
                                 <div><Lb>Nom</Lb><input value={form.name} onChange={e => setForm({ ...form, name: e.target.value, slug: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-') })} className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div><Lb>Slug</Lb><input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
-                                    <div><Lb>Rang</Lb><input type="number" value={form.rank} onChange={e => setForm({ ...form, rank: Number(e.target.value) })} className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
-                                </div>
+                                <div><Lb>Slug</Lb><input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
                                 <div><Lb>Description</Lb><textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white resize-none h-20" /></div>
                                 <div><Lb>À propos</Lb><textarea value={form.about} onChange={e => setForm({ ...form, about: e.target.value })} className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white resize-none h-20" /></div>
                                 <div className="grid grid-cols-2 gap-4">
@@ -148,9 +145,10 @@ export default function MerchantsPage() {
                                 </div>
                                 <div><Lb>Catégories (virgule)</Lb><input value={form.categories} onChange={e => setForm({ ...form, categories: e.target.value })} placeholder="Restaurant, Bar, Spa" className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
                                 <div><Lb>Badge</Lb><input value={form.tag} onChange={e => setForm({ ...form, tag: e.target.value })} placeholder="Nouvelle pépite à Rambouillet" className="input-dark w-full px-3 py-2.5 rounded-xl text-sm text-white" /></div>
-                                <div className="flex gap-6">
+                                <div className="flex flex-wrap gap-6">
                                     <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.verified} onChange={e => setForm({ ...form, verified: e.target.checked })} className="rounded accent-cyan-500" /><span className="text-sm text-[#a0a0b8]">Vérifié</span></label>
                                     <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} className="rounded accent-emerald-500" /><span className="text-sm text-[#a0a0b8]">Actif</span></label>
+                                    <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.featured} onChange={e => setForm({ ...form, featured: e.target.checked })} className="rounded accent-amber-500" /><span className="text-sm text-[#a0a0b8]">À la une</span></label>
                                 </div>
                             </>)}
                             {tab === "location" && (<>

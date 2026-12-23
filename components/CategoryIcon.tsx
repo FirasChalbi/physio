@@ -4,9 +4,10 @@ function iconName(label: string) {
   const name = normalize(label)
   if (/restau|cuisine|gastronom|bistro|pizza|traiteur/.test(name)) return "restaurant"
   if (/hotel|sejour|heberg|cabane|chambre/.test(name)) return "hotel"
+  if (/nightlife|cocktail|\bbar\b|\bpub\b|discotheque/.test(name)) return "nightlife"
   if (/boulanger|patisser/.test(name)) return "bakery"
   if (/cafe|coffee|salon de the|brunch/.test(name)) return "cafe"
-  if (/beaute|spa|bien.?etre|massage|soin/.test(name)) return "wellness"
+  if (/beaute|spa|bien.?etre|massage|soin/.test(name)) return "heart"
   if (/evenement/.test(name)) return "calendar"
   if (/loisir|sortie|famille|activit/.test(name)) return "leisure"
   if (/\bsport|fitness/.test(name)) return "fitness"

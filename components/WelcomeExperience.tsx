@@ -105,16 +105,24 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
   const active = phase === "splash" || phase === "intro"
 
   useLayoutEffect(() => {
-    if (started.current || pathname?.startsWith("/admin") || pathname === "/login") return
+    if (started.current || !pathname) return
     started.current = true
-    // Show splash screen & welcome onboarding ONLY on mobile viewports (< 768px)
+    if (pathname !== "/") {
+      setPhase("done")
+      return
+    }
     let isMobile = false
     try { isMobile = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches } catch { isMobile = window.innerWidth < 768 }
     if (!isMobile) {
       setPhase("done")
       return
     }
-    // Always open splash & welcome on every mobile load for testing (restore WELCOME_KEY check when done)
+    try {
+      if (localStorage.getItem(WELCOME_KEY) === "1") {
+        setPhase("done")
+        return
+      }
+    } catch { /* Storage may be unavailable. */ }
     let prefersReduced = false
     try { prefersReduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches } catch { /* Ignore matchMedia errors. */ }
     setPhase(prefersReduced ? "intro" : "splash")
@@ -155,6 +163,7 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
   useEffect(() => { if (active) dialogRef.current?.focus() }, [active, phase, step])
 
   const complete = () => {
+    try { localStorage.setItem(WELCOME_KEY, "1") } catch { /* Storage may be unavailable. */ }
     setPhase("done")
   }
   const go = (next: number) => {

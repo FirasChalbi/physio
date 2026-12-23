@@ -51,7 +51,7 @@ export interface IMerchant {
   average_rating?: string
   review_count?: string
   userId?: string
-  rank?: number
+  featured?: boolean
   viewCount?: number
   loyalClients?: number
 
@@ -127,7 +127,7 @@ const MerchantSchema = new Schema<IMerchant>({
   average_rating: { type: String },
   review_count: { type: String },
   userId: { type: String },
-  rank: { type: Number, default: 999 },
+  featured: { type: Boolean, default: false },
   viewCount: { type: Number, default: 0 },
   loyalClients: { type: Number },
 
@@ -156,7 +156,7 @@ MerchantSchema.index({ city: 1 })
 MerchantSchema.index({ active: 1 })
 MerchantSchema.index({ municipality: 1 })
 MerchantSchema.index({ categories: 1 })
-MerchantSchema.index({ rank: 1 })
+MerchantSchema.index({ featured: 1 })
 MerchantSchema.index({ name: 'text', categories: 'text', city: 'text', description: 'text', about: 'text' })
 
 export function getMerchantModel() {
