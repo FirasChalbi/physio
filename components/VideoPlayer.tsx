@@ -16,6 +16,7 @@ export default function VideoPlayer({ url, poster, title, logo, slug, active, is
   useEffect(() => {
     const video = ref.current
     if (!video) return
+    if (typeof IntersectionObserver === "undefined") { setVisible(true); return }
     const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.5 })
     observer.observe(video)
     return () => observer.disconnect()

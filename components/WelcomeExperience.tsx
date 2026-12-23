@@ -65,7 +65,9 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
     if (started.current || pathname?.startsWith("/admin") || pathname === "/login") return
     started.current = true
     try { if (localStorage.getItem(WELCOME_KEY) === "1") { setPhase("done"); return } } catch { /* Storage may be disabled. */ }
-    setPhase(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "intro" : "splash")
+    let prefersReduced = false
+    try { prefersReduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches } catch { /* Ignore matchMedia errors. */ }
+    setPhase(prefersReduced ? "intro" : "splash")
   }, [pathname])
 
   useEffect(() => {
@@ -104,8 +106,8 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
         if (event.key === "Tab") {
           const buttons = Array.from(dialogRef.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])") || [])
           if (!buttons.length) return
-          if (event.shiftKey && (document.activeElement === buttons[0] || document.activeElement === dialogRef.current)) { event.preventDefault(); buttons.at(-1)?.focus() }
-          else if (!event.shiftKey && document.activeElement === buttons.at(-1)) { event.preventDefault(); buttons[0].focus() }
+          if (event.shiftKey && (document.activeElement === buttons[0] || document.activeElement === dialogRef.current)) { event.preventDefault(); buttons[buttons.length - 1]?.focus() }
+          else if (!event.shiftKey && document.activeElement === buttons[buttons.length - 1]) { event.preventDefault(); buttons[0]?.focus() }
         }
       }}>
         <AnimatePresence mode="wait" initial={false}>

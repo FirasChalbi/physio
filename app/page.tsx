@@ -120,24 +120,41 @@ export default function HomePage() {
       })
       .catch(() => setLoading(false))
 
-    const favs: string[] = JSON.parse(localStorage.getItem("life_favorites") || "[]")
-    setFavorites(new Set(favs))
-    const recent: string[] = JSON.parse(localStorage.getItem("life_recent") || "[]")
-    setRecentlyViewed(recent)
+    try {
+      const favs = JSON.parse(localStorage.getItem("life_favorites") || "[]")
+      setFavorites(new Set(Array.isArray(favs) ? favs : []))
+    } catch { /* Storage may be disabled or corrupted. */ }
+    try {
+      const recent = JSON.parse(localStorage.getItem("life_recent") || "[]")
+      setRecentlyViewed(Array.isArray(recent) ? recent : [])
+    } catch { /* Storage may be disabled or corrupted. */ }
   }, [])
 
   const toggleFav = (slug: string) => {
-    const favs: string[] = JSON.parse(localStorage.getItem("life_favorites") || "[]")
-    const updated = favs.includes(slug) ? favs.filter((f) => f !== slug) : [...favs, slug]
-    localStorage.setItem("life_favorites", JSON.stringify(updated))
-    setFavorites(new Set(updated))
+    try {
+      const raw = JSON.parse(localStorage.getItem("life_favorites") || "[]")
+      const favs: string[] = Array.isArray(raw) ? raw : []
+      const updated = favs.includes(slug) ? favs.filter((f) => f !== slug) : [...favs, slug]
+      localStorage.setItem("life_favorites", JSON.stringify(updated))
+      setFavorites(new Set(updated))
+    } catch {
+      setFavorites((prev) => {
+        const next = new Set(prev)
+        if (next.has(slug)) next.delete(slug)
+        else next.add(slug)
+        return next
+      })
+    }
   }
 
   const saveViewed = (slug: string) => {
-    const existing: string[] = JSON.parse(localStorage.getItem("life_recent") || "[]")
-    const updated = [slug, ...existing.filter((s) => s !== slug)].slice(0, 10)
-    localStorage.setItem("life_recent", JSON.stringify(updated))
-    setRecentlyViewed(updated)
+    try {
+      const raw = JSON.parse(localStorage.getItem("life_recent") || "[]")
+      const existing: string[] = Array.isArray(raw) ? raw : []
+      const updated = [slug, ...existing.filter((s) => s !== slug)].slice(0, 10)
+      localStorage.setItem("life_recent", JSON.stringify(updated))
+      setRecentlyViewed(updated)
+    } catch { /* Storage may be disabled. */ }
   }
 
   const handleHeroSearch = (e: React.FormEvent) => {
@@ -242,6 +259,7 @@ export default function HomePage() {
     if (!rail) return
     rail.scrollLeft = 0
     updateNearbyScroll()
+    if (typeof ResizeObserver === "undefined") return
     const observer = new ResizeObserver(updateNearbyScroll)
     observer.observe(rail)
     return () => observer.disconnect()
@@ -293,10 +311,11 @@ export default function HomePage() {
   )
   const filteredOffers = useMemo(() => {
     return offers.filter((o) => {
+      const offerCity = (o.city || "").toLowerCase()
       const cityMatch =
         allOffersCity === "all" ||
-        o.city.toLowerCase().includes(allOffersCity.toLowerCase()) ||
-        allOffersCity.toLowerCase().includes(o.city.toLowerCase())
+        offerCity.includes(allOffersCity.toLowerCase()) ||
+        (offerCity !== "" && allOffersCity.toLowerCase().includes(offerCity))
       const catMatch = allOffersCategory === "all" || o.categoryId === allOffersCategory
       return cityMatch && catMatch
     })
@@ -686,7 +705,7 @@ export default function HomePage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               {CITIES.slice(0, 4).map((city) => {
                 const matchOffer = offers.find(
-                  (o) => o.city.toLowerCase() === city.name.toLowerCase()
+                  (o) => (o.city || "").toLowerCase() === city.name.toLowerCase()
                 )
                 const matchMerch = activeMerchants.find(
                   (m) => (m.city || "").toLowerCase() === city.name.toLowerCase()

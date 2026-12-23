@@ -1,4 +1,4 @@
-export const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
+export const normalize = (value?: string | null) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
 
 const groups = [
   /restau|gastronom|bistro|brasserie|pizza|cuisine/,
@@ -8,7 +8,7 @@ const groups = [
   /bien.?etre|beaute|spa|massage|soin|coiff|esthet/,
 ]
 
-export function matchesCategory(labels: string[] | undefined, category: string) {
+export function matchesCategory(labels: (string | undefined | null)[] | undefined, category: string) {
   const target = normalize(category)
   if (!target) return false
   const group = groups.find((pattern) => pattern.test(target))
