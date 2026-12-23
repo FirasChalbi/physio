@@ -94,7 +94,7 @@ export function MerchantDealCard({
       }}
     >
       {/* Image */}
-      <div className="relative aspect-[16/9] lg:aspect-[4/3] w-full overflow-hidden rounded-[10px] lg:rounded-t-2xl lg:rounded-b-none bg-[#F3F4F6]">
+      <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[12px] lg:rounded-t-2xl lg:rounded-b-none bg-[#F3F4F6]">
         {imgs.length > 0 ? (
           <ImageCarousel
             images={imgs}
@@ -121,9 +121,9 @@ export function MerchantDealCard({
       </div>
 
       {/* Body */}
-      <div className="p-2 sm:p-3 lg:p-4 flex flex-col flex-1">
+      <div className="p-2.5 sm:p-3.5 lg:p-4 flex flex-col flex-1">
         <h3
-          className="text-[12px] sm:text-sm lg:text-base font-bold leading-tight line-clamp-1"
+          className="text-[13.5px] sm:text-[15px] lg:text-base font-bold leading-tight line-clamp-1"
           title={merchant.name}
           style={{ color: "var(--text-primary)" }}
         >
@@ -215,7 +215,7 @@ export function OfferDealCard({
       }}
     >
       {/* Image */}
-      <div className="relative aspect-[16/9] lg:aspect-[4/3] w-full overflow-hidden rounded-xl lg:rounded-t-2xl lg:rounded-b-none bg-[#F3F4F6]">
+      <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[12px] lg:rounded-t-2xl lg:rounded-b-none bg-[#F3F4F6]">
         {imgs.length > 0 ? (
           <ImageCarousel
             images={imgs}
@@ -249,9 +249,9 @@ export function OfferDealCard({
       </div>
 
       {/* Body */}
-      <div className="p-2 sm:p-3 lg:p-4 flex flex-col flex-1">
+      <div className="p-2.5 sm:p-3.5 lg:p-4 flex flex-col flex-1">
         <h3
-          className="text-[13px] sm:text-sm lg:text-base font-bold leading-tight line-clamp-2"
+          className="text-[13.5px] sm:text-[15px] lg:text-base font-bold leading-tight line-clamp-2"
           style={{ color: "var(--text-primary)" }}
         >
           {offer.title}

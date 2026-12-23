@@ -14,6 +14,19 @@ const slides = [
   { title: "Réservez, découvrez", accent: "et profitez", description: "Réservez une table, planifiez une sortie et vivez les meilleures expériences locales." },
 ]
 
+const LA_TRATTORIA = {
+  name: "La Trattoria",
+  subtitle: "Restaurant · Cuisine italienne",
+  city: "Le Plessis-Robinson",
+  rating: 4.1,
+  reviewCount: 590,
+  tags: ["Cuisine italienne", "Pizzeria"],
+  logo: "https://ik.imagekit.io/yalla/Life/logos/681216354_122107494980851078_416414328432825605_n.jpg",
+  coverImage: "https://ik.imagekit.io/yalla/Life/merchants/678944570_122095324929291365_2257696074512252341_n.jpg",
+  sideLeft: "/life-weekly.webp",
+  sideRight: "/life-terrace.webp",
+}
+
 function SlideIllustration({ index }: { index: number }) {
   if (index === 0) return (
     <div className="welcome-map-visual" aria-hidden="true">
@@ -22,29 +35,51 @@ function SlideIllustration({ index }: { index: number }) {
   )
   if (index === 1) return (
     <div className="welcome-merchant-visual" aria-hidden="true">
-      <img className="welcome-side-photo left" src="/life-weekly.webp" alt="" draggable={false} />
-      <img className="welcome-side-photo right" src="/life-terrace.webp" alt="" draggable={false} />
+      <img className="welcome-side-photo left" src={LA_TRATTORIA.sideLeft} alt="" draggable={false} />
+      <img className="welcome-side-photo right" src={LA_TRATTORIA.sideRight} alt="" draggable={false} />
       <div className="welcome-merchant-card">
-        <div className="relative overflow-hidden rounded-t-[15px] aspect-[1.85]">
-          <img src="/life-onboarding-restaurant.webp" alt="" className="size-full object-cover" draggable={false} />
-          <Heart className="absolute top-2 right-2 size-7 text-white drop-shadow" strokeWidth={2} />
+        <div className="relative overflow-hidden rounded-t-[17px] aspect-[1.75] bg-neutral-100">
+          <img src={LA_TRATTORIA.coverImage} alt={LA_TRATTORIA.name} className="size-full object-cover" draggable={false} />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
+          <span className="absolute top-2.5 right-2.5 size-8 rounded-full bg-black/25 backdrop-blur-xs flex items-center justify-center">
+            <Heart className="size-4.5 text-white" strokeWidth={2} />
+          </span>
         </div>
         <div className="p-3 sm:p-4 text-left">
           <div className="flex items-center gap-2.5">
-            <div className="size-11 rounded-xl bg-[#FFF0F2] overflow-hidden flex shrink-0 items-center justify-center border border-neutral-100">
-              <img src="/life-onboarding-restaurant.webp" alt="" className="size-full object-cover grayscale contrast-110" draggable={false} />
+            <div className="size-11 rounded-xl bg-white overflow-hidden flex shrink-0 items-center justify-center border border-neutral-200 shadow-xs">
+              <img src={LA_TRATTORIA.logo} alt={LA_TRATTORIA.name} className="size-full object-cover" draggable={false} />
             </div>
-            <div className="min-w-0 flex-1"><p className="font-bold text-[15px] leading-tight text-[#111216]">La Ferme de Voisins</p><p className="text-[10px] text-neutral-500 mt-0.5">Restaurant · Événements</p></div>
-            <span className="size-5 rounded-full bg-blue-500 text-white flex shrink-0 items-center justify-center"><Check className="size-3.5" strokeWidth={3} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-[15px] leading-tight text-[#111216] truncate">{LA_TRATTORIA.name}</p>
+              <p className="text-[10.5px] text-neutral-500 mt-0.5 truncate">{LA_TRATTORIA.subtitle}</p>
+            </div>
+            <span className="size-5 rounded-full bg-[#2563EB] text-white flex shrink-0 items-center justify-center">
+              <Check className="size-3" strokeWidth={3} />
+            </span>
           </div>
-          <div className="mt-2.5 flex items-center gap-1.5 text-[10px] text-neutral-600">
-            <div className="flex text-[#F5B400]">{Array.from({length: 5}, (_, i) => <Star key={i} className="size-3.5 fill-current" />)}</div>
-            <span>(426 avis)</span>
+          <div className="mt-2.5 flex items-center gap-1.5 text-[10.5px] text-neutral-600">
+            <div className="flex text-[#F5B400]">
+              {Array.from({ length: 5 }, (_, i) => (
+                <Star key={i} className={`size-3.5 ${i < Math.round(LA_TRATTORIA.rating) ? "fill-current" : "text-neutral-300"}`} />
+              ))}
+            </div>
+            <span className="font-bold text-[#111216]">{LA_TRATTORIA.rating.toFixed(1).replace(".", ",")}</span>
+            <span>({LA_TRATTORIA.reviewCount} avis)</span>
             <span className="text-neutral-300">|</span>
-            <span className="inline-flex items-center gap-1 font-semibold text-emerald-600"><span className="size-1.5 rounded-full bg-emerald-500" />Ouvert</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              Ouvert
+            </span>
           </div>
-          <div className="flex flex-wrap gap-1.5 mt-2.5 text-[10px] font-medium text-neutral-700"><span className="rounded-full bg-neutral-100 px-2.5 py-1">Cuisine française</span><span className="rounded-full bg-neutral-100 px-2.5 py-1">Gastronomique</span></div>
-          <div className="mt-3 flex items-center justify-center gap-2 rounded-full bg-[#E10A2B] text-white py-2.5 text-sm font-semibold shadow-sm"><CalendarDays className="size-4" /> Réserver</div>
+          <div className="flex flex-wrap gap-1.5 mt-2.5 text-[10px] font-medium text-neutral-700">
+            {LA_TRATTORIA.tags.map((tag) => (
+              <span key={tag} className="rounded-full bg-neutral-100 px-2.5 py-1">{tag}</span>
+            ))}
+          </div>
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-full bg-[#E10A2B] text-white py-2.5 text-sm font-semibold shadow-sm">
+            <CalendarDays className="size-4" /> Réserver
+          </div>
         </div>
       </div>
     </div>
@@ -71,7 +106,14 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
   useLayoutEffect(() => {
     if (started.current || pathname?.startsWith("/admin") || pathname === "/login") return
     started.current = true
-    // Always open splash & welcome on every load for testing (restore WELCOME_KEY check when done)
+    // Show splash screen & welcome onboarding ONLY on mobile viewports (< 768px)
+    let isMobile = false
+    try { isMobile = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches } catch { isMobile = window.innerWidth < 768 }
+    if (!isMobile) {
+      setPhase("done")
+      return
+    }
+    // Always open splash & welcome on every mobile load for testing (restore WELCOME_KEY check when done)
     let prefersReduced = false
     try { prefersReduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches } catch { /* Ignore matchMedia errors. */ }
     setPhase(prefersReduced ? "intro" : "splash")
@@ -118,8 +160,8 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
       }}>
         <AnimatePresence mode="wait" initial={false}>
           {phase === "splash" ? <motion.div key="splash" className="welcome-splash" exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            <video src="/life-splash.mp4" autoPlay muted playsInline preload="auto" onEnded={() => setPhase("intro")} onError={() => setPhase("intro")} className="absolute inset-x-0 top-0 w-full h-[112%] object-cover object-top origin-top scale-[1.06]" aria-label="Animation de bienvenue Life" />
-            <button type="button" onClick={() => setPhase("intro")} className="absolute bottom-7 right-6 rounded-full bg-white/80 text-black px-4 py-2 text-xs font-semibold backdrop-blur-md">Passer l’intro</button>
+            <video src="/life-splash.mp4" autoPlay muted playsInline preload="auto" onEnded={() => setPhase("intro")} onError={() => setPhase("intro")} className="absolute inset-0 w-full h-full object-cover object-center" aria-label="Animation de bienvenue Life" />
+            <button type="button" onClick={() => setPhase("intro")} className="absolute bottom-7 right-6 rounded-full bg-white/85 text-[#111216] px-4 py-2 text-xs font-semibold backdrop-blur-md shadow-sm">Passer l’intro</button>
           </motion.div> : <motion.div key="intro" className="welcome-intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : 0.3 }}>
             <div className="welcome-panel">
               <div className="welcome-wave" aria-hidden="true" />
