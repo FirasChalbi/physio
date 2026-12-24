@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowUpRight, Instagram, MapPin } from "lucide-react"
+import { ArrowUpRight, Facebook, MapPin } from "lucide-react"
 import Logo from "@/components/Logo"
 
 const exploreLinks = [
@@ -55,9 +55,9 @@ export default function Footer() {
 
           <div className="col-span-2 lg:col-span-1">
             <h2 className="text-sm font-bold mb-4">Suivez Life</h2>
-            <a href="https://www.instagram.com/life.app.fr/" target="_blank" rel="noopener noreferrer" aria-label="Suivre Life sur Instagram" className="group flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 transition-colors hover:border-[#E10A2B]/35 focus-visible:outline-2 focus-visible:outline-[#E10A2B]">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F2] text-[#E10A2B] dark:bg-[#E10A2B]/15"><Instagram className="size-5" aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Instagram</span><span className="block text-xs text-[var(--text-secondary)] mt-0.5">@life.app.fr</span></span>
+            <a href="https://www.facebook.com/profile.php?id=61590291577483" target="_blank" rel="noopener noreferrer" aria-label="Suivre Life sur Facebook" className="group flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 transition-colors hover:border-[#1877F2]/40 focus-visible:outline-2 focus-visible:outline-[#1877F2]">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#1877F2]/10 text-[#1877F2]"><Facebook className="size-5" aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1 text-sm font-semibold">Facebook</span>
               <ArrowUpRight className="size-4 shrink-0 text-[var(--text-secondary)] transition-colors group-hover:text-[#E10A2B]" aria-hidden="true" />
             </a>
           </div>

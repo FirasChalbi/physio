@@ -51,30 +51,34 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.provider === "google" || account?.provider === "facebook") {
+        if (!user.email || (account.provider === "google" && profile?.email_verified !== true)) return false
         await connectDB()
         const User = getUserModel()
 
-        let existingUser = await User.findOne({ email: user.email })
-
-        if (!existingUser) {
-          existingUser = await User.create({
-            name: user.name,
-            email: user.email,
+        const email = user.email
+        const now = new Date()
+        const existingUser = await User.findOneAndUpdate({ email }, {
+          $setOnInsert: {
+            email,
+            name: user.name || email.split("@")[0],
             image: user.image,
             provider: account.provider,
             role: "client",
             active: true,
-          })
-        } else if (!existingUser.image && user.image) {
-          existingUser.image = user.image
-          await existingUser.save()
+            createdAt: now,
+            updatedAt: now,
+          },
+        }, { upsert: true, new: true, timestamps: false })
+
+        if (!existingUser?.active || (account.provider === "google" && existingUser.role !== "client")) return false
+        if (!existingUser.image && user.image) {
+          await User.updateOne({ _id: existingUser._id, image: existingUser.image ?? null }, { $set: { image: user.image } })
         }
 
         // Attach DB id and role to the user object for JWT
-        ;(user as any).id = existingUser._id.toString()
-        ;(user as any).role = existingUser.role
+        Object.assign(user, { id: existingUser._id.toString(), role: existingUser.role, image: existingUser.image || user.image })
       }
       return true
     },

@@ -1,174 +1,120 @@
-// app/login/page.tsx — Login page matching the Life design
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { signIn, useSession } from "next-auth/react"
 import Link from "next/link"
-import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from "lucide-react"
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react"
 import Logo from "@/components/Logo"
 
+const fieldClass = "h-12 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] pl-11 pr-12 text-base outline-none focus:border-[#E10A2B] focus:ring-2 focus:ring-[#E10A2B]/15"
+
 export default function LoginPage() {
-  const { data: session, status } = useSession()
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
+  const { data: session } = useSession()
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
-  const [loading, setLoading] = useState(false)
+  const [pending, setPending] = useState<"credentials" | "google" | null>(null)
 
   useEffect(() => {
-    if (status === "authenticated" && session?.user) {
-      if (!sessionStorage.getItem("loginRedirectAttempted")) {
-        sessionStorage.setItem("loginRedirectAttempted", "1")
-        const role = (session.user as { role?: string }).role
-        window.location.href = role === "admin" || role === "merchant" ? "/admin" : "/account"
-      }
-    } else if (status === "unauthenticated") {
-      sessionStorage.removeItem("loginRedirectAttempted")
+    if (new URLSearchParams(window.location.search).has("error")) {
+      setError("La connexion avec Google a échoué. Réessayez ou utilisez votre e-mail.")
     }
-  }, [status, session])
+  }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  useEffect(() => {
+    if (!session?.user) return
+    const role = (session.user as { role?: string }).role
+    window.location.replace(role === "admin" || role === "merchant" ? "/admin" : "/account")
+  }, [session])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setError("")
-    setLoading(true)
+    setPending("credentials")
+    const form = new FormData(event.currentTarget)
+    try {
+      const result = await signIn("credentials", { email: form.get("email"), password: form.get("password"), redirect: false })
+      if (!result?.ok) setError("E-mail ou mot de passe incorrect.")
+    } catch {
+      setError("Connexion indisponible. Réessayez dans un instant.")
+    } finally {
+      setPending(null)
+    }
+  }
 
-    const result = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    })
-
-    if (result?.error) {
-      setError("Email ou mot de passe incorrect")
-      setLoading(false)
-    } else {
-      const sessionRes = await fetch("/api/auth/session")
-      const sess = await sessionRes.json()
-      const role = sess?.user?.role
-
-      if (role === "admin" || role === "merchant") {
-        window.location.href = "/admin"
-      } else {
-        window.location.href = "/account"
-      }
+  async function handleGoogle() {
+    setError("")
+    setPending("google")
+    try {
+      await signIn("google", { redirectTo: "/account" })
+    } catch {
+      setError("Impossible de démarrer la connexion avec Google.")
+      setPending(null)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 pb-24 md:pb-4" style={{ background: "var(--surface-0)" }}>
-      <div className="w-full max-w-md">
-        <div className="mb-5">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold hover:text-[#E10A2B] transition-colors"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Retour à l&apos;accueil
-          </Link>
+    <main className="grid min-h-dvh bg-[var(--surface-0)] text-[var(--text-primary)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <aside className="relative hidden overflow-hidden bg-[#191416] lg:flex lg:items-end lg:p-14 xl:p-20">
+        <img src="/life-terrace.webp" alt="" className="absolute inset-0 size-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+        <div className="relative max-w-md text-white">
+          <p className="text-xs font-bold tracking-widest uppercase text-white/85">Île-de-France</p>
+          <p className="mt-3 text-4xl xl:text-5xl font-extrabold tracking-tight leading-[1.08]">Les meilleures adresses autour de vous.</p>
         </div>
+      </aside>
 
-        {/* Dark brand banner */}
-        <div className="rounded-t-3xl bg-[#111216] text-white px-6 py-6 flex flex-col items-center text-center">
-          <div className="px-4 py-1.5 rounded-full bg-white/95 mb-3">
-            <Logo size="md" href="" />
+      <div className="flex flex-col px-5 pt-5 pb-28 sm:px-10 lg:px-14 lg:pt-8 lg:pb-12">
+        <Link href="/" className="inline-flex w-fit min-h-11 items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] hover:text-[#E10A2B]">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Retour à l’accueil
+        </Link>
+
+        <section className="mx-auto w-full max-w-[420px] pt-7 sm:pt-12 lg:my-auto lg:py-12" aria-labelledby="login-title">
+          <Logo size="lg" href="" />
+          <h1 id="login-title" className="mt-6 text-4xl font-extrabold tracking-tight">Connexion</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">Retrouvez vos favoris, réservations et bons plans.</p>
+
+          {error && <p role="alert" className="mt-6 rounded-xl bg-[#FFF0F2] p-3 text-sm font-semibold text-[#B30725]">{error}</p>}
+
+          <button type="button" onClick={handleGoogle} disabled={pending !== null}
+            className="mt-7 flex min-h-12 w-full items-center justify-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 text-sm font-bold hover:border-[#E10A2B]/50 disabled:opacity-60">
+            <span className="grid size-6 place-items-center rounded-full bg-white font-extrabold text-[#4285F4]" aria-hidden="true">G</span>
+            {pending === "google" ? "Redirection…" : "Continuer avec Google"}
+          </button>
+
+          <div className="my-6 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+            <span className="h-px flex-1 bg-[var(--border)]" />
+            ou avec votre e-mail
+            <span className="h-px flex-1 bg-[var(--border)]" />
           </div>
-          <h1 className="text-xl font-extrabold">Connexion</h1>
-          <p className="text-xs text-white/75 mt-1">
-            Retrouvez vos favoris, réservations et bons plans en Île-de-France.
-          </p>
-        </div>
 
-        {/* Form card */}
-        <div
-          className="rounded-b-3xl border border-t-0 p-6 md:p-8 shadow-lg"
-          style={{
-            background: "var(--card)",
-            borderColor: "var(--card-border)",
-          }}
-        >
           <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="px-4 py-3 rounded-xl text-xs font-semibold text-[#E10A2B] bg-[#FFF0F2] border border-[#E10A2B]/20">
-                {error}
-              </div>
-            )}
-
             <div>
-              <label
-                className="text-xs font-bold uppercase tracking-wider mb-1.5 block"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Email
-              </label>
+              <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold">E-mail</label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#E10A2B]" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="votre@email.com"
-                  required
-                  className="w-full pl-10 pr-4 py-3 rounded-xl text-sm outline-none border transition-all focus:border-[#E10A2B] focus:ring-2 focus:ring-[#E10A2B]/15"
-                  style={{
-                    background: "var(--surface-2)",
-                    borderColor: "var(--border)",
-                    color: "var(--text-primary)",
-                  }}
-                />
+                <Mail className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#E10A2B]" aria-hidden="true" />
+                <input id="login-email" name="email" type="email" autoComplete="email" placeholder="vous@exemple.fr" required className={fieldClass} />
               </div>
             </div>
-
             <div>
-              <label
-                className="text-xs font-bold uppercase tracking-wider mb-1.5 block"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Mot de passe
-              </label>
+              <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold">Mot de passe</label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#E10A2B]" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  className="w-full pl-10 pr-11 py-3 rounded-xl text-sm outline-none border transition-all focus:border-[#E10A2B] focus:ring-2 focus:ring-[#E10A2B]/15"
-                  style={{
-                    background: "var(--surface-2)",
-                    borderColor: "var(--border)",
-                    color: "var(--text-primary)",
-                  }}
-                />
-                <button
-                  type="button"
+                <Lock className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#E10A2B]" aria-hidden="true" />
+                <input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="••••••••" required className={fieldClass} />
+                <button type="button" aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors"
-                  style={{ color: "var(--text-tertiary)" }}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  className="absolute inset-y-0 right-1 grid w-11 place-items-center text-[var(--text-secondary)]">
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
             </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full mt-2 flex items-center justify-center gap-2 py-3.5 rounded-full text-sm font-bold text-white bg-[#E10A2B] hover:bg-[#C20824] disabled:opacity-60 transition-colors shadow-sm"
-            >
-              {loading ? (
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <>
-                  Se connecter
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
+            <button type="submit" disabled={pending !== null} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#E10A2B] px-5 text-sm font-bold text-white hover:bg-[#C20824] disabled:opacity-60">
+              {pending === "credentials" ? "Connexion…" : "Se connecter"}
+              <ArrowRight className="size-4" aria-hidden="true" />
             </button>
           </form>
-        </div>
+        </section>
       </div>
-    </div>
+    </main>
   )
 }

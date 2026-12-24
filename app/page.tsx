@@ -46,7 +46,6 @@ const QUICK_CATEGORIES = [
   { name: "Restaurants", href: "/merchants?category=restaurant" },
   { name: "Séjours", href: "/merchants?category=hotels" },
   { name: "Nightlife", href: "/merchants?category=nightlife" },
-  { name: "Loisirs", href: "/merchants?category=loisirs" },
   { name: "Bien-être", href: "/merchants?category=bien-etre" },
   { name: "Autres", href: "/categories" },
 ]
@@ -188,24 +187,6 @@ export default function HomePage() {
 
   const activeMerchants = useMemo(() => merchants.filter((m) => m.active !== false), [merchants])
 
-  // Total reviews for the dark social proof banner
-  const totalReviews = useMemo(() => {
-    const sum = activeMerchants.reduce(
-      (acc, m) => acc + (m.reviewCount || parseInt(m.review_count || "0") || 0),
-      0
-    )
-    return sum
-  }, [activeMerchants])
-
-  const avgRating = useMemo(() => {
-    const rated = activeMerchants
-      .map((m) => m.rating || parseFloat(m.average_rating || "0"))
-      .filter((n) => n > 0)
-    if (rated.length === 0) return "—"
-    const avg = rated.reduce((a, b) => a + b, 0) / rated.length
-    return avg.toFixed(1).replace(".", ",")
-  }, [activeMerchants])
-
   // Hero & promo images
   const cityHeroImages = useMemo(() => {
     if (heroCity === REGION) return [DEFAULT_HERO_IMAGE]
@@ -330,17 +311,11 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen pb-24 md:pb-0" style={{ background: "var(--surface-0)" }}>
-      {/* ═══════════ STICKY HEADER ═══════════ */}
-      <SiteHeader />
-
-      <main className="life-home max-w-7xl lg:max-w-[1440px] mx-auto lg:px-8 xl:px-10">
-        <div className="relative lg:mt-5">
-        {/* ═══════════ DARK SOCIAL-PROOF BANNER ═══════════ */}
-        <section className="relative z-20 px-1 sm:px-4 pt-0 md:pt-3 -mb-6 lg:absolute lg:right-8 lg:bottom-8 lg:mb-0 lg:p-0 lg:w-[290px] xl:w-[320px]">
-          <div className="rounded-[16px] bg-[#151515] text-white px-3 py-2.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 shadow-sm overflow-hidden min-h-[48px] lg:grid-cols-[auto_1fr] lg:rounded-[20px] lg:px-4 lg:py-3 lg:gap-x-3 lg:gap-y-3 lg:bg-black/35 lg:backdrop-blur-md lg:border lg:border-white/20">
-            <div className="min-w-0 lg:col-span-2">
+        <section aria-label="Avis sur Life" className="bg-[#151515] text-white">
+          <div className="mx-auto grid min-h-[48px] max-w-7xl grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-2.5 sm:gap-4 lg:max-w-[1440px] lg:px-8 xl:px-10">
+            <div className="min-w-0">
               <p className="text-[15px] sm:text-base lg:text-lg font-bold leading-none tracking-tight mb-1">Life</p>
-              <p className="text-[7.5px] sm:text-xs lg:text-[12px] text-white/85 leading-none whitespace-nowrap tracking-[-0.025em]">
+              <p className="text-[8px] sm:text-xs text-white/85 leading-tight">
                 Les meilleures adresses en Île-de-France
               </p>
             </div>
@@ -352,7 +327,7 @@ export default function HomePage() {
                       key={i}
                       src={`/life-person-${i + 1}.webp`}
                       alt=""
-                      className="size-[26px] sm:size-9 rounded-full object-cover ring-1 ring-[#151515]"
+                      className="size-[22px] sm:size-8 rounded-full object-cover ring-1 ring-[#151515]"
                     />
                   ))}
             </div>
@@ -366,20 +341,24 @@ export default function HomePage() {
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="text-[9px] sm:text-xs font-semibold text-white/90 whitespace-nowrap">
-                  {totalReviews > 699 ? "+699" : totalReviews} avis
+                  +2000 avis
                 </span>
                 <span className="px-[4px] py-[2px] rounded-full border border-white/70 text-[9px] sm:text-[11px] font-medium text-white leading-none whitespace-nowrap">
-                  {avgRating}/5
+                  4,9/5
                 </span>
               </div>
             </div>
           </div>
         </section>
 
+      <SiteHeader />
+
+      <main className="life-home max-w-7xl lg:max-w-[1440px] mx-auto lg:px-8 xl:px-10">
+        <div className="relative lg:mt-5">
+
         {/* ═══════════ ATMOSPHERIC PHOTO HERO + UNIFIED SEARCH PILL ═══════════ */}
         <section className="md:px-4 lg:px-0">
-          <div className="relative min-h-[244px] sm:min-h-[354px] md:min-h-[404px] lg:min-h-[390px] xl:min-h-[410px] flex flex-col justify-between lg:justify-center px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 pt-12 sm:pt-14 pb-5 sm:pb-8 lg:py-9">
-            {/* The banner overlaps this photo; the photo itself fades into the page. */}
+          <div className="relative min-h-[244px] sm:min-h-[354px] md:min-h-[404px] lg:min-h-[390px] xl:min-h-[410px] flex flex-col justify-between lg:justify-center px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 pt-7 sm:pt-9 pb-5 sm:pb-8 lg:py-9">
             <div className="life-hero-photo absolute inset-0 overflow-hidden md:rounded-t-3xl lg:rounded-[28px] pointer-events-none lg:!mask-none">
               <AnimatePresence initial={false}>
                 <motion.img key={heroBgImage} src={heroBgImage} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1, zIndex: 1 }} exit={{ opacity: 0, zIndex: 0 }} transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeInOut" }} className="absolute inset-0 h-full w-full object-cover object-center" />
@@ -436,7 +415,7 @@ export default function HomePage() {
 
         {/* ═══════════ CATEGORY ICON TILES ROW ═══════════ */}
         <section className="px-3 sm:px-4 pt-3 pb-3 lg:px-0 lg:pt-5 lg:pb-7 overflow-x-auto scrollbar-hide">
-          <div className="grid grid-cols-7 min-w-[365px] gap-1 sm:gap-3.5 md:gap-5 lg:gap-3 max-w-4xl lg:max-w-none mx-auto">
+          <div className="grid grid-cols-6 gap-1.5 sm:gap-3.5 md:gap-5 lg:gap-3 max-w-4xl lg:max-w-none mx-auto">
             {QUICK_CATEGORIES.map(({ name, href }) => (
               <Link
                 key={name}
