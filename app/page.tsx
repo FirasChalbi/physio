@@ -41,6 +41,22 @@ const CITIES = [
 const REGION = "Île-de-France"
 const DEFAULT_HERO_IMAGE = "/life-terrace.webp"
 
+const HOMEPAGE_FEATURED_SLUGS = new Set([
+  "domaine-national-saint-germain-en-laye",
+  "espace-rambouillet",
+  "domaine-des-cabanes-de-lile-andresy",
+  "espace-sante-naturelle-rambouillet",
+  "domaine-de-la-corniche-rolleboise",
+  "zen-et-sens-versailles",
+  "chateau-de-versailles-famille",
+  "waldorf-astoria-versailles-trianon-palace",
+])
+
+function leadWithMerchants(merchants: Merchant[], first: Merchant[], limit: number) {
+  const firstSlugs = new Set(first.map(merchant => merchant.slug))
+  return [...first, ...merchants.filter(merchant => !firstSlugs.has(merchant.slug))].slice(0, limit)
+}
+
 const QUICK_CATEGORIES = [
   { name: "Bons plans", href: "/offers" },
   { name: "Restaurants", href: "/merchants?category=restaurant" },
@@ -186,6 +202,8 @@ export default function HomePage() {
   }
 
   const activeMerchants = useMemo(() => merchants.filter((m) => m.active !== false), [merchants])
+  const featuredMerchants = useMemo(() => activeMerchants.filter(merchant => merchant.featured === true), [activeMerchants])
+  const homepageFeatured = useMemo(() => featuredMerchants.filter(merchant => HOMEPAGE_FEATURED_SLUGS.has(merchant.slug)), [featuredMerchants])
 
   // Hero & promo images
   const cityHeroImages = useMemo(() => {
@@ -218,14 +236,9 @@ export default function HomePage() {
   // Filtered nearby merchants
   const activeCityData = CITIES.find((c) => c.slug === activeCity)
   const nearbyMerchants = useMemo(() => {
-    const base =
-      activeCity === "all"
-        ? [...activeMerchants]
-        : activeMerchants.filter((m) => {
-            return Boolean(activeCityData && matchesSearch([m.city, m.municipality], activeCityData.name))
-          })
-    return base.slice(0, 15)
-  }, [activeMerchants, activeCity, activeCityData])
+    if (activeCity === "all") return leadWithMerchants(activeMerchants, homepageFeatured.slice(0, 6), 15)
+    return activeMerchants.filter(m => activeCityData && matchesSearch([m.city, m.municipality], activeCityData.name)).slice(0, 15)
+  }, [activeMerchants, activeCity, activeCityData, homepageFeatured])
 
   const updateNearbyScroll = () => {
     const rail = nearbyRailRef.current
@@ -259,8 +272,8 @@ export default function HomePage() {
 
   // Recommendations & popular
   const recMerchants = useMemo(
-    () => activeMerchants.filter((m) => m.featured === true).slice(0, 8),
-    [activeMerchants]
+    () => leadWithMerchants(featuredMerchants, homepageFeatured.slice(-4), 8),
+    [featuredMerchants, homepageFeatured]
   )
   const popularMerchants = useMemo(() => {
     const popular = activeMerchants
