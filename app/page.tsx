@@ -311,9 +311,13 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen pb-24 md:pb-0" style={{ background: "var(--surface-0)" }}>
-        <section aria-label="Avis sur Life" className="bg-[#151515] text-white">
-          <div className="mx-auto grid min-h-[48px] max-w-7xl grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-2.5 sm:gap-4 lg:max-w-[1440px] lg:px-8 xl:px-10">
-            <div className="min-w-0">
+      <SiteHeader />
+
+      <main className="life-home max-w-7xl lg:max-w-[1440px] mx-auto lg:px-8 xl:px-10">
+        <div className="relative lg:mt-5">
+        <section aria-label="Avis sur Life" className="relative z-20 -mb-6 px-1 sm:px-4 md:pt-3 lg:absolute lg:right-8 lg:bottom-8 lg:mb-0 lg:w-[290px] lg:p-0 xl:w-[320px]">
+          <div className="grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 overflow-hidden rounded-[16px] bg-[#151515] px-3 py-2.5 text-white shadow-sm lg:grid-cols-[auto_1fr] lg:gap-3 lg:rounded-[20px] lg:border lg:border-white/20 lg:bg-black/35 lg:px-4 lg:py-3 lg:backdrop-blur-md">
+            <div className="min-w-0 lg:col-span-2">
               <p className="text-[15px] sm:text-base lg:text-lg font-bold leading-none tracking-tight mb-1">Life</p>
               <p className="text-[8px] sm:text-xs text-white/85 leading-tight">
                 Les meilleures adresses en Île-de-France
@@ -351,14 +355,9 @@ export default function HomePage() {
           </div>
         </section>
 
-      <SiteHeader />
-
-      <main className="life-home max-w-7xl lg:max-w-[1440px] mx-auto lg:px-8 xl:px-10">
-        <div className="relative lg:mt-5">
-
         {/* ═══════════ ATMOSPHERIC PHOTO HERO + UNIFIED SEARCH PILL ═══════════ */}
         <section className="md:px-4 lg:px-0">
-          <div className="relative min-h-[244px] sm:min-h-[354px] md:min-h-[404px] lg:min-h-[390px] xl:min-h-[410px] flex flex-col justify-between lg:justify-center px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 pt-7 sm:pt-9 pb-5 sm:pb-8 lg:py-9">
+          <div className="relative min-h-[244px] sm:min-h-[354px] md:min-h-[404px] lg:min-h-[390px] xl:min-h-[410px] flex flex-col justify-between lg:justify-center px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 pt-12 sm:pt-14 pb-5 sm:pb-8 lg:py-9">
             <div className="life-hero-photo absolute inset-0 overflow-hidden md:rounded-t-3xl lg:rounded-[28px] pointer-events-none lg:!mask-none">
               <AnimatePresence initial={false}>
                 <motion.img key={heroBgImage} src={heroBgImage} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1, zIndex: 1 }} exit={{ opacity: 0, zIndex: 0 }} transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeInOut" }} className="absolute inset-0 h-full w-full object-cover object-center" />

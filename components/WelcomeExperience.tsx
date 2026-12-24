@@ -7,7 +7,6 @@ import { CalendarDays, Check, ChevronRight, Heart, Star } from "lucide-react"
 import CategoryIcon from "@/components/CategoryIcon"
 import Logo from "@/components/Logo"
 
-const WELCOME_KEY = "life_welcome_completed_v1"
 const slides = [
   { title: "Explorez la carte", accent: "interactive", description: "Trouvez en un clin d’œil les restaurants, loisirs et activités autour de vous." },
   { title: "Retrouvez vos", accent: "meilleures adresses", description: "Restaurants, loisirs, sorties et événements sélectionnés près de chez vous." },
@@ -101,12 +100,9 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
   const [direction, setDirection] = useState(1)
   const dialogRef = useRef<HTMLDivElement>(null)
   const splashVideoRef = useRef<HTMLVideoElement>(null)
-  const started = useRef(false)
-  const active = phase === "splash" || phase === "intro"
+  const active = pathname === "/" && (phase === "splash" || phase === "intro")
 
   useLayoutEffect(() => {
-    if (started.current || !pathname) return
-    started.current = true
     if (pathname !== "/") {
       setPhase("done")
       return
@@ -117,12 +113,8 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
       setPhase("done")
       return
     }
-    try {
-      if (localStorage.getItem(WELCOME_KEY) === "1") {
-        setPhase("done")
-        return
-      }
-    } catch { /* Storage may be unavailable. */ }
+    setStep(0)
+    setDirection(1)
     let prefersReduced = false
     try { prefersReduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches } catch { /* Ignore matchMedia errors. */ }
     setPhase(prefersReduced ? "intro" : "splash")
@@ -136,7 +128,7 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
   }, [active])
 
   useEffect(() => {
-    if (phase !== "splash") return
+    if (!active || phase !== "splash") return
     const video = splashVideoRef.current
     let cancelled = false
     if (video) {
@@ -158,12 +150,11 @@ export default function WelcomeExperience({ children }: { children: ReactNode })
       window.clearTimeout(timeout)
       video?.pause()
     }
-  }, [phase])
+  }, [active, phase])
 
   useEffect(() => { if (active) dialogRef.current?.focus() }, [active, phase, step])
 
   const complete = () => {
-    try { localStorage.setItem(WELCOME_KEY, "1") } catch { /* Storage may be unavailable. */ }
     setPhase("done")
   }
   const go = (next: number) => {
