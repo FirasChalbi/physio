@@ -7,6 +7,7 @@ import Link from "next/link"
 import { Search, SlidersHorizontal, X, Tag, ArrowRight } from "lucide-react"
 import SiteHeader from "@/components/SiteHeader"
 import Footer from "@/components/Footer"
+import { matchesCity, YVELINES_CITIES as CITIES } from "@/lib/yvelines-cities"
 import { matchesCategory, matchesSearch, restaurantFirst, shuffleFeaturedMerchants, uniqueCategories, categoryKey } from "@/lib/category-match"
 import {
   OfferDealCard,
@@ -18,21 +19,6 @@ import {
 type Category = { _id: string; name: string; slug: string }
 type Offer = OfferCardData & { featured?: boolean }
 type Merchant = MerchantCardData
-
-const CITIES = [
-  "Versailles",
-  "Saint-Germain-en-Laye",
-  "Poissy",
-  "Mantes-la-Jolie",
-  "Rambouillet",
-  "Les Mureaux",
-  "Sartrouville",
-  "Plaisir",
-  "Trappes",
-  "Conflans-Sainte-Honorine",
-  "Vélizy-Villacoublay",
-  "Élancourt",
-]
 
 function OffersContent() {
   const searchParams = useSearchParams()
@@ -114,17 +100,13 @@ function OffersContent() {
     })
   }
   if (selCity) {
-    filtered = filtered.filter(
-      (o) =>
-        o.city.toLowerCase().includes(selCity.toLowerCase()) ||
-        selCity.toLowerCase().includes(o.city.toLowerCase())
-    )
+    filtered = filtered.filter(o => matchesCity(o.city, selCity))
   }
   if (searchParams.get("featured") === "1") filtered = filtered.filter((o) => o.featured)
 
   const categoryMerchants =
     selCat
-      ? merchants.filter((m) => m.active !== false && matchesCategory(m.categories, selectedCategory?.name || selCat) && (!selCity || matchesSearch([m.city, m.municipality], selCity)) && (!searchQ || matchesSearch([m.name, ...(m.categories || []), m.city], searchQ)))
+      ? merchants.filter((m) => m.active !== false && matchesCategory(m.categories, selectedCategory?.name || selCat) && (!selCity || matchesCity(m.city, selCity) || matchesCity(m.municipality, selCity)) && (!searchQ || matchesSearch([m.name, ...(m.categories || []), m.city], searchQ)))
       : []
 
   filtered = [...filtered].sort((a, b) => {
@@ -257,7 +239,7 @@ function OffersContent() {
                   Toutes
                 </button>
                 {CITIES.map((c) => {
-                  const active = selCity.toLowerCase() === c.toLowerCase()
+                  const active = matchesCity(selCity, c)
                   return (
                     <button
                       key={c}

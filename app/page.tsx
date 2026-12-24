@@ -16,7 +16,9 @@ import {
 import CategoryIcon from "@/components/CategoryIcon"
 import SiteHeader from "@/components/SiteHeader"
 import CityPicker from "@/components/CityPicker"
-import { shuffleFeaturedMerchants, restaurantFirst, matchesCategory, matchesSearch, uniqueCategories, categoryKey } from "@/lib/category-match"
+import useMouseDragScroll from "@/components/useMouseDragScroll"
+import { shuffleFeaturedMerchants, restaurantFirst, matchesCategory, normalize, uniqueCategories, categoryKey } from "@/lib/category-match"
+import { matchesCity, YVELINES_CITIES } from "@/lib/yvelines-cities"
 import VideoSlider from "@/components/VideoSlider"
 import Footer from "@/components/Footer"
 import {
@@ -30,14 +32,7 @@ type Category = { _id: string; name: string; slug: string; icon?: string }
 type Offer = OfferCardData & { featured?: boolean }
 type Merchant = MerchantCardData & { verified?: boolean; active?: boolean; user_reviews?: { reviewer_photo?: string }[] }
 
-const CITIES = [
-  { name: "Plaisir", slug: "plaisir" },
-  { name: "Versailles", slug: "versailles" },
-  { name: "Trappes", slug: "trappes" },
-  { name: "Rambouillet", slug: "rambouillet" },
-  { name: "Saint-Germain", slug: "saint-germain-en-laye" },
-  { name: "Mantes-la-Jolie", slug: "mantes-la-jolie" },
-]
+const CITIES = YVELINES_CITIES.map(name => ({ name, slug: normalize(name).replace(/[^a-z0-9]+/g, "-") }))
 const REGION = "Île-de-France"
 const DEFAULT_HERO_IMAGE = "/life-terrace.webp"
 
@@ -110,6 +105,8 @@ export default function HomePage() {
   // Filters
   const [activeCity, setActiveCity] = useState("all")
   const nearbyRailRef = useRef<HTMLDivElement>(null)
+  const cityDrag = useMouseDragScroll()
+  const nearbyDrag = useMouseDragScroll()
   const [nearbyScroll, setNearbyScroll] = useState({ previous: false, next: false })
   const [activeCategoryTab, setActiveCategoryTab] = useState("restaurant")
   const [allOffersCity, setAllOffersCity] = useState("all")
@@ -208,7 +205,7 @@ export default function HomePage() {
   // Hero & promo images
   const cityHeroImages = useMemo(() => {
     if (heroCity === REGION) return [DEFAULT_HERO_IMAGE]
-    const local = activeMerchants.filter(merchant => matchesSearch([merchant.city, merchant.municipality], heroCity))
+    const local = activeMerchants.filter(merchant => matchesCity(merchant.city, heroCity) || matchesCity(merchant.municipality, heroCity))
     const restaurantsFirst = [...local].sort((a, b) => Number(matchesCategory(b.categories, "restaurant")) - Number(matchesCategory(a.categories, "restaurant")))
     return [...new Set([...restaurantsFirst.flatMap(merchant => [merchant.coverImage, ...(merchant.images || []).slice(0, 2)]).filter((src): src is string => Boolean(src)), DEFAULT_HERO_IMAGE])]
   }, [activeMerchants, heroCity])
@@ -237,7 +234,7 @@ export default function HomePage() {
   const activeCityData = CITIES.find((c) => c.slug === activeCity)
   const nearbyMerchants = useMemo(() => {
     if (activeCity === "all") return leadWithMerchants(activeMerchants, homepageFeatured.slice(0, 6), 15)
-    return activeMerchants.filter(m => activeCityData && matchesSearch([m.city, m.municipality], activeCityData.name)).slice(0, 15)
+    return activeMerchants.filter(m => activeCityData && (matchesCity(m.city, activeCityData.name) || matchesCity(m.municipality, activeCityData.name))).slice(0, 15)
   }, [activeMerchants, activeCity, activeCityData, homepageFeatured])
 
   const updateNearbyScroll = () => {
@@ -307,11 +304,7 @@ export default function HomePage() {
     const chosenCategory = categories.find(c => c._id === allOffersCategory)
     const matchingIds = new Set(categories.filter(c => chosenCategory && categoryKey(c) === categoryKey(chosenCategory)).map(c => c._id))
     return offers.filter((o) => {
-      const offerCity = (o.city || "").toLowerCase()
-      const cityMatch =
-        allOffersCity === "all" ||
-        offerCity.includes(allOffersCity.toLowerCase()) ||
-        (offerCity !== "" && allOffersCity.toLowerCase().includes(offerCity))
+      const cityMatch = allOffersCity === "all" || matchesCity(o.city, allOffersCity)
       const catMatch = allOffersCategory === "all" || o.categoryId === allOffersCategory || matchingIds.has(o.categoryId)
       return cityMatch && catMatch
     })
@@ -469,7 +462,7 @@ export default function HomePage() {
           </div>
 
           {/* City filter pills */}
-          <div className="flex gap-1.5 lg:gap-2 overflow-x-auto pb-2.5 lg:pb-5 scrollbar-hide -mx-3 px-3 sm:mx-0 sm:px-0">
+          <div {...cityDrag} tabIndex={0} role="region" aria-label="Filtrer les bons plans par ville" className="flex select-none cursor-grab data-[dragging=true]:cursor-grabbing gap-1.5 lg:gap-2 overflow-x-auto pb-2.5 lg:pb-5 scrollbar-hide -mx-3 px-3 sm:mx-0 sm:px-0">
             <button
               onClick={() => selectHeroCity(REGION)}
               className={`shrink-0 px-3 py-1.5 lg:px-4 lg:py-2 rounded-full text-[11px] sm:text-sm font-semibold transition-all ${
@@ -516,7 +509,7 @@ export default function HomePage() {
               ))}
             </div>
           ) : nearbyMerchants.length > 0 ? (
-            <div ref={nearbyRailRef} onScroll={updateNearbyScroll} tabIndex={0} role="region" aria-label="Bons plans près de vous, défilement horizontal" className="life-nearby-rail grid grid-flow-col gap-3 sm:gap-4 lg:gap-5 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 outline-none focus-visible:ring-2 focus-visible:ring-[#E10A2B]/40">
+            <div {...nearbyDrag} ref={nearbyRailRef} onScroll={updateNearbyScroll} tabIndex={0} role="region" aria-label="Bons plans près de vous, défilement horizontal" className="life-nearby-rail grid select-none cursor-grab data-[dragging=true]:cursor-grabbing grid-flow-col gap-3 sm:gap-4 lg:gap-5 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2 outline-none focus-visible:ring-2 focus-visible:ring-[#E10A2B]/40">
               {nearbyMerchants.map((m) => (
                 <MerchantDealCard
                   key={m._id}
@@ -698,10 +691,10 @@ export default function HomePage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               {CITIES.slice(0, 4).map((city) => {
                 const matchOffer = offers.find(
-                  (o) => (o.city || "").toLowerCase() === city.name.toLowerCase()
+                  (o) => matchesCity(o.city, city.name)
                 )
                 const matchMerch = activeMerchants.find(
-                  (m) => (m.city || "").toLowerCase() === city.name.toLowerCase()
+                  (m) => matchesCity(m.city, city.name) || matchesCity(m.municipality, city.name)
                 )
                 const bg = matchOffer?.coverImage || matchMerch?.coverImage || DEFAULT_HERO_IMAGE
                 return (
